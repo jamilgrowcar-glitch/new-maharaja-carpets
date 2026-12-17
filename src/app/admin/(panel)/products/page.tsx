@@ -27,7 +27,7 @@ export default async function AdminProducts({ searchParams }: Props) {
 
   const where: Prisma.ProductWhereInput = { AND: [] };
   const and = where.AND as Prisma.ProductWhereInput[];
-  if (q) and.push({ OR: [{ name: { contains: q } }, { sku: { contains: q } }, { variants: { some: { sku: { contains: q } } } }] });
+  if (q) and.push({ OR: [{ name: { contains: q, mode: "insensitive" as const } }, { sku: { contains: q, mode: "insensitive" as const } }, { variants: { some: { sku: { contains: q, mode: "insensitive" as const } } } }] });
   if (categoryId) and.push({ OR: [{ categoryId }, { category: { parentId: categoryId } }] });
   if (status === "published") and.push({ isPublished: true });
   if (status === "draft") and.push({ isPublished: false });

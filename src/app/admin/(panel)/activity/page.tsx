@@ -18,7 +18,7 @@ export default async function ActivityLog({ searchParams }: Props) {
   const q = (sp.q ?? "").trim().slice(0, 100);
   const userId = Number(sp.user) || 0;
   const type = (sp.type ?? "").slice(0, 40);
-  const where = { ...(userId ? { userId } : {}), ...(type ? { entityType: type } : {}), ...(q ? { summary: { contains: q } } : {}) };
+  const where = { ...(userId ? { userId } : {}), ...(type ? { entityType: type } : {}), ...(q ? { summary: { contains: q, mode: "insensitive" as const } } : {}) };
   const href = (n: number) => {
     const s = new URLSearchParams();
     for (const [k, v] of Object.entries({ user: userId || "", type, q, page: n > 1 ? n : "" })) if (v) s.set(k, String(v));

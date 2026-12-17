@@ -56,13 +56,13 @@ export async function removeItemAction(formData: FormData) {
 /** "Apply" next to the coupon box, and "Use this code" on a campaign page. */
 export async function applyCouponAction(_prev: CartActionState, formData: FormData): Promise<CartActionState> {
   const { ip } = await requestMeta();
-  if (tooManyWrongCodes(ip)) return { ok: false, message: "Too many codes tried. Please wait 15 minutes and try again." };
+  if (await tooManyWrongCodes(ip)) return { ok: false, message: "Too many codes tried. Please wait 15 minutes and try again." };
   try {
     const r = await applyCoupon(String(formData.get("code") ?? "").slice(0, 60));
     revalidatePath("/", "layout");
     return { ok: true, message: r.message };
   } catch (e) {
-    if (e instanceof WrongCodeError) noteWrongCode(ip);
+    if (e instanceof WrongCodeError) await noteWrongCode(ip);
     if (e instanceof CartError) return { ok: false, message: e.message };
     throw e;
   }

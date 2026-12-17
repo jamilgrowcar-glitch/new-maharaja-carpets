@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { siteAddress } from "@/lib/site-address";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import { getSiteSettings, homeTitle } from "@/lib/settings";
 import "./globals.css";
@@ -19,7 +20,7 @@ const manrope = Manrope({
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSiteSettings();
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    metadataBase: new URL(siteAddress()),
     title: { default: homeTitle(s), template: `%s | ${s.brandName}` },
     applicationName: s.brandName,
     openGraph: { siteName: s.brandName },

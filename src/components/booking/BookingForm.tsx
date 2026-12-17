@@ -5,6 +5,8 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, Camera, X } from "lucide-react";
 import { createBookingAction, type BookingFormState } from "@/actions/bookings";
 import { AddressFields, Field, FormMessage, keepValuesSubmit, type AddressValues } from "@/components/forms/Field";
+import { shrinkPhoto } from "@/lib/shrink";
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
 import { questionsFor, type Question } from "@/lib/booking-questions";
 import { formatAddressLines } from "@/lib/address";
 import { VISIT_TYPE_LABEL } from "@/lib/booking-labels";
@@ -258,24 +260,6 @@ export function QuestionField({ q, error }: { q: Question; error?: string }) {
   );
 }
 
-/** Shrinks a photo to at most 1600 px as JPEG before upload. Keeps the original if the browser can't read it. */
-export async function shrink(file: File): Promise<File> {
-  try {
-    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    bmp.close();
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-    if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
-  } catch {
-    return file;
-  }
-}
-
 /** Photo chooser with previews. Keeps the file input's list in step with what is shown. */
 export function PhotoPicker({ error, max = MAX_PHOTOS, numbered = true }: { error?: string; max?: number; numbered?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
@@ -294,12 +278,14 @@ export function PhotoPicker({ error, max = MAX_PHOTOS, numbered = true }: { erro
   async function add(chosen: FileList | null) {
     const current = files.map((f) => f.file);
     const picked = [...(chosen ?? [])].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
-    const incoming = await Promise.all(picked.map(shrink));
-    const tooBig = incoming.filter((f) => f.size > 10 * 1024 * 1024);
-    const ok = incoming.filter((f) => f.size <= 10 * 1024 * 1024);
+    // Each photo gets its share of what one form may send.
+    const each = MAX_UPLOAD_BYTES / MAX_PHOTOS;
+    const incoming = await Promise.all(picked.map((f) => shrinkPhoto(f, each, 1600)));
+    const tooBig = incoming.filter((f) => f.size > each);
+    const ok = incoming.filter((f) => f.size <= each);
     const merged = [...current, ...ok].slice(0, max);
     setNote(
-      [tooBig.length ? `${tooBig.length} ${tooBig.length === 1 ? "photo is" : "photos are"} over 10 MB and ${tooBig.length === 1 ? "was" : "were"} left out.` : "", current.length + ok.length > max ? `Only ${max} photos can be added.` : ""]
+      [tooBig.length ? `${tooBig.length} ${tooBig.length === 1 ? "photo" : "photos"} could not be made small enough and ${tooBig.length === 1 ? "was" : "were"} left out. Try sending ${tooBig.length === 1 ? "it" : "them"} as JPG.` : "", current.length + ok.length > max ? `Only ${max} photos can be added.` : ""]
         .filter(Boolean)
         .join(" "),
     );
@@ -330,7 +316,7 @@ export function PhotoPicker({ error, max = MAX_PHOTOS, numbered = true }: { erro
       </div>
       {note && <p role="status" className="mt-2 text-sm text-gold-ink">{note}</p>}
       {error && <p className="field-error">{error}</p>}
-      <p className="mt-2 text-xs text-stone">JPG, PNG or WebP, up to 10 MB each. Location data stored in photos is removed.</p>
+      <p className="mt-2 text-xs text-stone">JPG, PNG or WebP. Large photos are made smaller before sending. Location data stored in photos is removed.</p>
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { saveQuotationSettingsAction } from "@/actions/quotations";
 import { CheckBox, SelectBox, TextArea } from "@/components/admin/FormKit";
 import { Field, FormMessage, StateSelect, keepValuesSubmit } from "@/components/forms/Field";
 import { PDF_COLOURS, fillNumber, formatProblem, numberSeries } from "@/lib/quotation/labels";
+import { FileInput } from "@/components/forms/FileInput";
 
 export type QuoteSettings = {
   companyName: string; address: string; state: string; phone: string; email: string; gstin: string; logoMode: string; logoFile: string; signatureFile: string; signatoryName: string;
@@ -48,8 +49,8 @@ export function QuotationSettingsForm({ s, today }: { s: QuoteSettings; today: s
         <div className="md:col-span-6" hidden={logo !== "own"}>
           <label htmlFor="q-logo" className="field-label">Logo picture</label>
           {s.logoFile && pic(s.logoFile, "Logo on the quotation")}
-          <input id="q-logo" type="file" name="logoFile" accept="image/jpeg,image/png,image/webp" className={FILE} aria-describedby="q-logo-h" />
-          <p id="q-logo-h" className="field-hint">PNG with a see-through background looks best. Up to 8 MB.</p>
+          <FileInput share={0.5} id="q-logo" name="logoFile" accept="image/jpeg,image/png,image/webp" className={FILE} aria-describedby="q-logo-h" />
+          <p id="q-logo-h" className="field-hint">PNG with a see-through background looks best.</p>
           {e.logoFile && <p className="field-error">{e.logoFile}</p>}
         </div>
       </Part>
@@ -59,7 +60,7 @@ export function QuotationSettingsForm({ s, today }: { s: QuoteSettings; today: s
         <div className="md:col-span-3">
           <label htmlFor="q-sign" className="field-label">Picture of the signature</label>
           {s.signatureFile && <>{pic(s.signatureFile, "Signature")}<div className="mb-3"><CheckBox name="removeSignature" label="Remove the signature" /></div></>}
-          <input id="q-sign" type="file" name="signatureFile" accept="image/jpeg,image/png,image/webp" className={FILE} />
+          <FileInput share={0.5} id="q-sign" name="signatureFile" accept="image/jpeg,image/png,image/webp" className={FILE} />
           {e.signatureFile && <p className="field-error">{e.signatureFile}</p>}
         </div>
       </Part>

@@ -32,7 +32,7 @@ export default async function PaymentsPage({ searchParams }: Props) {
     createdAt: istRange(p),
     ...(status ? { status } : {}),
     ...(test ? {} : { isTest: false }),
-    ...(q ? { OR: [{ order: { number: { contains: q } } }, { providerOrderId: { contains: q } }, { providerPaymentId: { contains: q } }] } : {}),
+    ...(q ? { OR: [{ order: { number: { contains: q, mode: "insensitive" as const } } }, { providerOrderId: { contains: q, mode: "insensitive" as const } }, { providerPaymentId: { contains: q, mode: "insensitive" as const } }] } : {}),
   };
   const [total, payments, sums, refundDue, refunded] = await Promise.all([
     db.payment.count({ where }),

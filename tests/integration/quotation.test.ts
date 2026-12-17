@@ -80,7 +80,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.$disconnect();
-  cleanUp();
+  await cleanUp();
 });
 
 describe("the database change", () => {

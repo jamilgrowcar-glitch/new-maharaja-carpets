@@ -20,13 +20,13 @@ export default async function SearchPage({ searchParams }: Props) {
     ? await Promise.all([
         listProducts({ q }, filters),
         db.service.findMany({
-          where: { isActive: true, name: { contains: q } },
+          where: { isActive: true, name: { contains: q, mode: "insensitive" as const } },
           select: { name: true, slug: true, category: { select: { name: true, slug: true } } },
           orderBy: { name: "asc" },
           take: 12,
         }),
         db.category.findMany({
-          where: { isActive: true, name: { contains: q } },
+          where: { isActive: true, name: { contains: q, mode: "insensitive" as const } },
           select: { name: true, slug: true },
           orderBy: { name: "asc" },
           take: 12,

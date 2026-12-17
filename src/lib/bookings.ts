@@ -188,6 +188,9 @@ export async function rescheduleBooking(id: number, to: { date: string; slotId: 
     if (!(await takePlace(tx, to.date, slot, by.force))) throw new BookingError(`${slot.label} on ${formatYmd(to.date)} is fully booked.${by.staffId ? " Tick “book even if full” to add it anyway." : " Please choose another time."}`);
     await releasePlace(tx, b.date, b.slotId);
     const status = by.staffId ? b.status : "requested";
+    // Moved only if nobody changed it in the meantime, so the old place is never given back twice.
+    const same = await tx.booking.updateMany({ where: { id, date: b.date, slotId: b.slotId, status: b.status }, data: { status } });
+    if (same.count === 0) throw new BookingError("This booking was just changed. Please reload the page.");
     const u = await tx.booking.update({ where: { id }, data: { date: to.date, slotId: slot.id, slotLabel: slot.label, slotStartMinutes: slot.startMinutes, status } });
     const who = by.staffId ? "by our team" : "by the customer";
     await tx.bookingEvent.create({

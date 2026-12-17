@@ -15,7 +15,7 @@ export default async function Customers({ searchParams }: Props) {
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 100);
   const customers = await db.user.findMany({
-    where: { kind: "customer", ...(q ? { OR: [{ name: { contains: q } }, { email: { contains: q } }, { phone: { contains: q } }] } : {}) },
+    where: { kind: "customer", ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q, mode: "insensitive" as const } }] } : {}) },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: {

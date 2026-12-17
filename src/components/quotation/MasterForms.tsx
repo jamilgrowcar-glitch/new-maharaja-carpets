@@ -10,6 +10,7 @@ import type { CustomerState } from "@/lib/quotation/editor";
 import { UNITS } from "@/lib/quotation/labels";
 import { CustomerFields } from "./Editor";
 import { AreaIn } from "./Inputs";
+import { FileInput } from "@/components/forms/FileInput";
 
 const FILE = "block w-full text-sm file:mr-3 file:min-h-11 file:rounded-pill file:border-0 file:bg-forest file:px-4 file:font-semibold file:text-white";
 
@@ -44,8 +45,8 @@ export function MasterItemForm({ item, groups, showCost, inherited }: { item: Ma
             <CheckBox name="removeImage" label="Remove this picture" />
           </div>
         )}
-        <input id="f-image" type="file" name="image" accept="image/jpeg,image/png,image/webp" className={FILE} aria-describedby={e.image ? "f-image-e" : "f-image-h"} />
-        <p id="f-image-h" className="field-hint">JPG, PNG or WebP, up to 8 MB. For your team only.</p>
+        <FileInput id="f-image" name="image" accept="image/jpeg,image/png,image/webp" className={FILE} aria-describedby={e.image ? "f-image-e" : "f-image-h"} />
+        <p id="f-image-h" className="field-hint">JPG, PNG or WebP. For your team only.</p>
         {e.image && <p id="f-image-e" className="field-error">{e.image}</p>}
       </div>
       <div className="md:col-span-6"><CheckBox name="isActive" label="Active (shows in the dropdowns)" defaultChecked={item.isActive} /></div>
@@ -120,7 +121,7 @@ export function ImportForm() {
     <form onSubmit={keepValuesSubmit((fd) => { setPicked("checked"); act(fd); })} className="space-y-4">
       <div>
         <label htmlFor="imp" className="field-label">Excel (.xlsx) or CSV file</label>
-        <input id="imp" type="file" name="file" required accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className={FILE} onChange={() => setPicked("new")} />
+        <FileInput id="imp" name="file" required accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className={FILE} onChange={() => setPicked("new")} />
       </div>
       {picked !== "new" && <FormMessage state={state} />}
       {c && picked === "checked" && c.errors.length > 0 && (

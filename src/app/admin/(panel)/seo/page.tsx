@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSeoOverrides } from "@/lib/content";
@@ -23,7 +24,7 @@ export default async function SeoAdmin() {
     db.serviceCategory.count({ where: { isActive: true, summary: "", OR: [{ seoDescription: null }, { seoDescription: "" }] } }),
     db.productImage.count({ where: { alt: "", product: { isPublished: true } } }),
   ]);
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteAddress();
   const local = !site || /localhost|127\.0\.0\.1/.test(site);
   const pages = (Object.keys(SEO_PAGES) as SeoPage[]).map((id) => {
     const d = SEO_PAGES[id];

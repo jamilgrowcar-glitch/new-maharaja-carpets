@@ -13,15 +13,11 @@ import "dotenv/config";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { databaseAdapter } from "../src/lib/db-connection";
 
 type Entry = { product: string; photos: { src: string; page: string; by: string }[] };
 
-const url = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
-const db = new PrismaClient({
-  adapter: url.startsWith("mysql") ? new PrismaMariaDb(url) : new PrismaBetterSqlite3({ url }),
-});
+const db = new PrismaClient({ adapter: databaseAdapter() });
 
 const DIR = path.join(process.cwd(), "public", "demo-photos");
 const MAX_BYTES = 3 * 1024 * 1024;

@@ -16,7 +16,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const words = (sp.q ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 6);
-  const where = { isActive: sp.archived !== "1", AND: words.map((w) => ({ OR: ["name", "contactPerson", "phone", "email", "gstin", "billCity"].map((k) => ({ [k]: { contains: w } })) })) };
+  const where = { isActive: sp.archived !== "1", AND: words.map((w) => ({ OR: ["name", "contactPerson", "phone", "email", "gstin", "billCity"].map((k) => ({ [k]: { contains: w, mode: "insensitive" as const } })) })) };
   const [rows, count] = await Promise.all([
     db.quoteContact.findMany({ where, orderBy: { name: "asc" }, skip: (page - 1) * PAGE, take: PAGE, include: { quotations: { where: { supersededAt: null, status: { not: "draft" } }, select: { totalPaise: true, date: true, status: true }, orderBy: { date: "desc" } } } }),
     db.quoteContact.count({ where }),

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, RefreshCw, Star, Trash2, Undo2, X } from "lucide-react";
+import { shrinkPhoto } from "@/lib/shrink";
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
 
 export type ExistingPhoto = {
   id: number;
@@ -13,16 +15,17 @@ export type ExistingPhoto = {
 export type NewPhoto = { key: number; file: File; preview: string; alt: string };
 
 export const MAX_UPLOADS_PER_SAVE = 5;
-const MAX_BYTES = 5 * 1024 * 1024;
+/** Each photo's share of what one save may send. */
+const EACH = MAX_UPLOAD_BYTES / MAX_UPLOADS_PER_SAVE;
 const ACCEPT = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 let nextKey = 0;
 
-/** Quick check in the browser so mistakes show at once. The server checks every file again. */
-function checkFile(f: File) {
-  if (!ACCEPT.includes(f.type)) return `“${f.name}” is not a JPG, PNG, WebP or AVIF image.`;
-  if (f.size > MAX_BYTES) return `“${f.name}” is larger than 5 MB. Please resize it first.`;
-  return null;
+/** Makes the photo smaller and checks it, so mistakes show at once. The server checks every file again. */
+async function prepare(original: File): Promise<{ f: File; bad?: undefined } | { f?: undefined; bad: string }> {
+  if (!ACCEPT.includes(original.type)) return { bad: `“${original.name}” is not a JPG, PNG, WebP or AVIF image.` };
+  const f = await shrinkPhoto(original, EACH, 2400);
+  return f.size > EACH ? { bad: `“${original.name}” could not be made small enough. Try saving it as JPG first.` } : { f };
 }
 
 /**
@@ -65,26 +68,31 @@ export function PhotoEditor({
     return u;
   };
 
-  function addFiles(list: FileList | File[]) {
+  async function addFiles(list: FileList | File[]) {
     const files = [...list];
     const room = MAX_UPLOADS_PER_SAVE - uploadsQueued;
     const problems: string[] = [];
     const ok: NewPhoto[] = [];
-    for (const f of files) {
-      const bad = checkFile(f);
-      if (bad) problems.push(bad);
-      else if (ok.length >= room) problems.push(`Up to ${MAX_UPLOADS_PER_SAVE} new photos per save. Save, then add more.`);
+    if (files.length) setMessage("Preparing photos…");
+    for (const original of files) {
+      if (ok.length >= room) {
+        problems.push(`Up to ${MAX_UPLOADS_PER_SAVE} new photos per save. Save, then add more.`);
+        break;
+      }
+      const { f, bad } = await prepare(original);
+      if (bad !== undefined) problems.push(bad);
       else ok.push({ key: ++nextKey, file: f, preview: preview(f), alt: "" });
     }
     if (ok.length) setNewPhotos((l) => [...l, ...ok]);
     setMessage(problems.length ? [...new Set(problems)].join(" ") : null);
   }
 
-  function replaceWith(id: number, f: File) {
-    const bad = checkFile(f);
-    if (bad) return setMessage(bad);
+  async function replaceWith(id: number, original: File) {
     const already = images.find((i) => i.id === id)?.replacement;
     if (!already && uploadsQueued >= MAX_UPLOADS_PER_SAVE) return setMessage(`Up to ${MAX_UPLOADS_PER_SAVE} new photos per save. Save, then continue.`);
+    setMessage("Preparing the photo…");
+    const { f, bad } = await prepare(original);
+    if (bad !== undefined) return setMessage(bad);
     setImages((l) => l.map((i) => (i.id === id ? { ...i, remove: false, replacement: { file: f, preview: preview(f) } } : i)));
     setMessage(null);
   }
@@ -105,7 +113,7 @@ export function PhotoEditor({
     <section className="panel p-6" aria-labelledby="photos-title">
       <h2 id="photos-title" className="text-2xl">Photos</h2>
       <p className="field-hint">
-        The main photo appears in the shop. Use your own photos or ones you have permission to use. JPG, PNG, WebP or AVIF, up to 5 MB each.
+        The main photo appears in the shop. Use your own photos or ones you have permission to use. JPG, PNG, WebP or AVIF; large photos are made smaller.
         Changes are applied when you save.
       </p>
 

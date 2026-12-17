@@ -1,3 +1,4 @@
+import { siteAddress } from "@/lib/site-address";
 import type { MetadataRoute } from "next";
 
 /**
@@ -5,7 +6,7 @@ import type { MetadataRoute } from "next";
  * carries a "noindex" tag; crawling stays open so search engines can read that tag.
  */
 export default function robots(): MetadataRoute.Robots {
-  const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const base = siteAddress();
   return {
     rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/account", "/cart", "/checkout", "/wishlist", "/api/"] },
     sitemap: `${base}/sitemap.xml`,

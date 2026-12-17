@@ -36,7 +36,7 @@ export default async function AdminOrders({ searchParams }: Props) {
   const page = Math.max(1, Number(sp.page) || 1);
 
   const and: Prisma.OrderWhereInput[] = [];
-  if (q) and.push({ OR: [{ number: { contains: q } }, { email: { contains: q } }, { phone: { contains: q } }, { customerName: { contains: q } }] });
+  if (q) and.push({ OR: [{ number: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q, mode: "insensitive" as const } }, { customerName: { contains: q, mode: "insensitive" as const } }] });
   if (filter === "to_dispatch") and.push({ paymentStatus: "paid", status: { in: ["confirmed", "processing"] } });
   else if (filter === "refund_due") and.push({ status: "cancelled", paymentStatus: "paid" });
   else if (filter !== "all") and.push({ status: filter });

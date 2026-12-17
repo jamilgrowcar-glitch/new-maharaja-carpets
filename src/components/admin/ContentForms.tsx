@@ -186,7 +186,7 @@ export function ProjectPhotoAdd({ projectId }: { projectId: number }) {
       <input type="hidden" name="projectId" value={projectId} />
       <FormMessage state={state} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field name="photos" id="pp-files" label="Photos" type="file" multiple accept="image/jpeg,image/png,image/webp" hint="Up to 3 at a time, 8 MB each. Location data is removed." />
+        <Field name="photos" id="pp-files" label="Photos" type="file" multiple accept="image/jpeg,image/png,image/webp" hint="Up to 3 at a time. Large photos are made smaller. Location data is removed." />
         <SelectBox name="kind" id="pp-kind" label="These photos show" options={PHOTO_KINDS} />
       </div>
       <Field name="alt" id="pp-alt" label="Describe the photos" maxLength={200} placeholder="Oak vinyl floor in a living room" hint="Read out to blind visitors and used by search engines" />

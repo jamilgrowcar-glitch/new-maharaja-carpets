@@ -26,7 +26,7 @@ export default async function AdminQuotesPage({ searchParams }: Props) {
     ...(status === "open" ? { status: { in: OPEN_QUOTE_STATUSES } } : status !== "all" && QUOTE_STATUS_LABEL[status] ? { status } : {}),
     ...(sp.type && PROJECT_TYPES[sp.type] ? { projectType: sp.type } : {}),
     ...(sp.mine ? { assignedToId: staff.id } : {}),
-    ...(q ? { OR: [{ number: { contains: q.toUpperCase() } }, { customerName: { contains: q } }, { companyName: { contains: q } }, { phone: { contains: q } }, { email: { contains: q.toLowerCase() } }, { siteCity: { contains: q } }] } : {}),
+    ...(q ? { OR: [{ number: { contains: q.toUpperCase(), mode: "insensitive" as const } }, { customerName: { contains: q, mode: "insensitive" as const } }, { companyName: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q, mode: "insensitive" as const } }, { email: { contains: q.toLowerCase(), mode: "insensitive" as const } }, { siteCity: { contains: q, mode: "insensitive" as const } }] } : {}),
   };
   const [rows, total, counts] = await Promise.all([
     db.quoteRequest.findMany({

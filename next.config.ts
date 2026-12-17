@@ -23,8 +23,8 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // Native database drivers must stay outside the server bundle.
-  serverExternalPackages: ["better-sqlite3", "@prisma/adapter-better-sqlite3", "mariadb"],
+  // The pictures in "public" are sent by Vercel itself; they must not be packed into every page's program.
+  outputFileTracingExcludes: { "/*": ["./public/**", "./storage/**", "./backups/**", "./prisma/**", "./tests/**", "./scripts/**"] },
   images: {
     formats: ["image/avif", "image/webp"],
     // Only product photo folders may be resized by the image service.
@@ -60,9 +60,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      // Admin product form uploads up to 5 images of 5 MB each in one save.
+      // Vercel itself stops at 4.5 MB. The forms keep their files under 4 MB (src/lib/upload-limits.ts).
       // Pages without file uploads are held to 1 MB in src/proxy.ts.
-      bodySizeLimit: "26mb",
+      bodySizeLimit: "4.5mb",
     },
   },
 };

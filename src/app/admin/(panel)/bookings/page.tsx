@@ -34,7 +34,7 @@ export default async function AdminBookings({ searchParams }: Props) {
   const page = Math.max(1, Number(sp.page) || 1);
 
   const and: Prisma.BookingWhereInput[] = [];
-  if (q) and.push({ OR: [{ number: { contains: q } }, { customerName: { contains: q } }, { phone: { contains: q } }, { email: { contains: q } }, { addrPincode: { contains: q } }] });
+  if (q) and.push({ OR: [{ number: { contains: q, mode: "insensitive" as const } }, { customerName: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }, { addrPincode: { contains: q, mode: "insensitive" as const } }] });
   if (status === "open") and.push({ status: { in: ["requested", "confirmed", "in_progress"] } });
   else and.push({ status });
   if (date) and.push({ date });

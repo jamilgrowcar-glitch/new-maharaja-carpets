@@ -1,3 +1,4 @@
+import { siteAddress } from "@/lib/site-address";
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 import { getContent } from "@/lib/content";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 /** /sitemap.xml: every public page that search engines may list. Demo products and unwritten policies are left out. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!(await getSiteSettings()).allowIndexing) return [];
-  const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const base = siteAddress();
   const [t, products, categories, services, projects, campaigns] = await Promise.all([
     getContent(),
     db.product.findMany({ where: { isPublished: true, isDemo: false }, select: { slug: true, updatedAt: true } }),

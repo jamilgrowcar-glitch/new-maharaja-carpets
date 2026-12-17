@@ -29,7 +29,7 @@ export default async function Inventory({ searchParams }: Props) {
 
   const where: Prisma.ProductWhereInput = { priceType: "fixed", AND: [] };
   const and = where.AND as Prisma.ProductWhereInput[];
-  if (q) and.push({ OR: [{ name: { contains: q } }, { sku: { contains: q } }, { variants: { some: { sku: { contains: q } } } }] });
+  if (q) and.push({ OR: [{ name: { contains: q, mode: "insensitive" as const } }, { sku: { contains: q, mode: "insensitive" as const } }, { variants: { some: { sku: { contains: q, mode: "insensitive" as const } } } }] });
   if (lowOnly) and.push({ stock: { lte: db.product.fields.lowStockThreshold } });
 
   const [products, movements] = await Promise.all([

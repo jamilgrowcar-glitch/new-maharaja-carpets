@@ -21,7 +21,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
     where: {
       isActive: sp.archived !== "1",
       ...(group ? { groupId: { in: tree.filter((g) => g.id === group.id || g.parentId === group.id).map((g) => g.id) } } : {}),
-      AND: words.map((w) => ({ OR: [{ name: { contains: w } }, { description: { contains: w } }, { hsnSac: { contains: w } }] })),
+      AND: words.map((w) => ({ OR: [{ name: { contains: w, mode: "insensitive" as const } }, { description: { contains: w, mode: "insensitive" as const } }, { hsnSac: { contains: w, mode: "insensitive" as const } }] })),
     },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
   });

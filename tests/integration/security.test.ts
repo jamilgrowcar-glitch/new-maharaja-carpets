@@ -12,7 +12,7 @@ import { resetPasswordAction } from "@/actions/account";
 
 afterAll(async () => {
   await db.$disconnect();
-  cleanUp();
+  await cleanUp();
 });
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");

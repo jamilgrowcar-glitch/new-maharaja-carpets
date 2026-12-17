@@ -51,12 +51,12 @@ export async function scopeWhere(scope: { categoryIds?: number[]; q?: string }):
     for (const w of words) {
       and.push({
         OR: [
-          { name: { contains: w } },
-          { sku: { contains: w } },
-          { shortDescription: { contains: w } },
-          { material: { contains: w } },
-          { category: { name: { contains: w } } },
-          { brand: { name: { contains: w } } },
+          { name: { contains: w, mode: "insensitive" as const } },
+          { sku: { contains: w, mode: "insensitive" as const } },
+          { shortDescription: { contains: w, mode: "insensitive" as const } },
+          { material: { contains: w, mode: "insensitive" as const } },
+          { category: { name: { contains: w, mode: "insensitive" as const } } },
+          { brand: { name: { contains: w, mode: "insensitive" as const } } },
         ],
       });
     }

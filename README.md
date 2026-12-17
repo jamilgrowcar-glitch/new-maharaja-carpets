@@ -4,26 +4,17 @@ E-commerce, service booking and quotation platform for cleaning, furniture, floo
 The plan and roadmap are in [PLANNING.md](PLANNING.md).
 
 **Current stage: Phase 7, tested.** Catalogue, shopping and payments (test mode), service bookings, quotations and the full admin dashboard are in place.
-What was tested, fixed and not tested is in [TEST-REPORT.md](TEST-REPORT.md). To put the site online, follow [DEPLOYMENT.md](DEPLOYMENT.md).
+What was tested, fixed and not tested is in [TEST-REPORT.md](TEST-REPORT.md).
 The website name is the *Business name* in Admin > Settings; change it there and every page, invoice, quotation and email follows.
+
+This is the **Supabase and Vercel version**. To put it online, follow [VERCEL-GUIDE.md](VERCEL-GUIDE.md). The earlier version, with a database file on your own computer, is in the branch `before-vercel`.
 
 ## Run it on your computer
 
-1. Install Node.js 24 LTS.
-2. In this folder, install the building blocks (only needed once, or after updates):
-   ```
-   npm install
-   ```
-3. Create the database and fill it with the starting categories and services (first time only):
-   ```
-   npx prisma migrate dev
-   npm run db:seed
-   ```
-4. Start the site:
-   ```
-   npm run dev
-   ```
-   Then open http://localhost:3000
+1. Install Node.js 26, then run `npm install` in this folder.
+2. Copy `.env.example` to `.env` and fill in `DATABASE_URL` (a separate Supabase project for trying things out).
+3. First time only: `npx prisma migrate deploy`, then `npm run db:seed`.
+4. `npm run dev`, then open http://localhost:3000
 
 ## Useful commands
 
@@ -37,7 +28,7 @@ The website name is the *Business name* in Admin > Settings; change it there and
 | `npm run typecheck` | Checks the code for mistakes |
 | `npm test` | Runs the automated tests, including every admin screen and action for each staff role (about 2 minutes). They use a temporary database, never yours |
 | `npm run build` | Prepares the fast version for a live server |
-| `npm run backup` | Copies the database, uploaded photos and customers' files into a new dated folder in `backups` |
+| `npm run online:setup`, `online:backup`, `online:restore`, `online:password` | Look after the online shop. See [VERCEL-GUIDE.md](VERCEL-GUIDE.md) |
 
 ## Admin dashboard
 
@@ -120,7 +111,7 @@ Switching an account off, or giving it a new password, signs that person out str
 
 ### Before opening the website to the public
 
-The full steps are in [DEPLOYMENT.md](DEPLOYMENT.md). In short:
+To do before opening:
 
 - *Settings*: business address, state, GSTIN, phone, email and WhatsApp number.
 - *Website content > Policies*: write your privacy, terms, shipping, returns and cancellation pages, and have them checked by a lawyer.
@@ -233,7 +224,7 @@ the server double-checks so two customers can't take the last place.
 
 **Photos** are resized, and location data inside them is removed. They are stored in `storage/bookings/`
 (not in the public website) and only the customer, someone with the booking's private link, or staff can view them.
-Back up the `storage` folder along with the database.
+`npm run online:backup` saves them along with the database.
 
 **Staff roles**: *Service Manager* and *Administrator* manage all bookings; *Sales Manager* can view them;
 *Technician* sees only the jobs assigned to them and can mark them started or completed.
@@ -320,7 +311,7 @@ signature. Set the GST rate per category in *Product & Services Master > Categor
 - The PDF prints English letters and "Rs.". Hindi or Bengali text can't be printed; the form warns you.
 - **Purchase cost** is only shown to people with that permission (Super Admin and Administrator) and is never on a quotation.
 - **Approval**: switch it on in *Company Quotation Settings* if sales staff must ask a manager before finalising.
-- Pictures, logo and signature are in `storage/quotation` and are part of `npm run backup`.
+- Pictures, logo and signature are in `storage/quotation` and are part of `npm run online:backup`.
 
 **Staff roles**: *Super Admin* and *Administrator* do everything; *Sales Manager* creates, approves and manages the product
 master; *Sales Staff* create and manage quotations and customers; *Accounts Manager* can only look.
@@ -359,6 +350,8 @@ These are copied into the database the first time it is filled. After that, chan
 Admin > Settings. Payment and email keys are listed in `.env.example` and explained above.
 
 ## Where things are
+
+Online, the files from `public/uploads` and `storage` are in a private bucket at Supabase, under the same names.
 
 | Folder | Contents |
 |---|---|

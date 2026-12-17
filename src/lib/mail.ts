@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
+import { siteAddress } from "@/lib/site-address";
 
 /**
  * Sends email through the SMTP server set in .env (SMTP_HOST, SMTP_PORT, SMTP_USER,
@@ -39,5 +40,5 @@ export async function sendMail(to: string, subject: string, text: string, attach
 }
 
 export function siteUrl(path = "") {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "") + path;
+  return siteAddress() + path;
 }

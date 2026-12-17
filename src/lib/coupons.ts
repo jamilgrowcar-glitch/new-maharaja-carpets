@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { istParts } from "@/lib/booking-dates";
+import { db } from "@/lib/db";
 import { evaluateCoupon, type CouponLine, type CouponResult } from "@/lib/coupon-rules";
 import { paymentMode } from "@/lib/payments";
 
@@ -65,14 +66,13 @@ export async function checkCoupon(client: Client, coupon: CouponWithScope, lines
   });
 }
 
-/* Slows down programs that try out codes: after 10 wrong ones, wait 15 minutes. Kept in memory. */
+/* Slows down programs that try out codes: after 10 wrong ones, wait 15 minutes. Counted in the database, for all copies of the site. */
 const WRONG_MAX = 10;
 const WRONG_WINDOW_MS = 15 * 60_000;
-const wrong = new Map<string, number[]>();
+const WRONG = "(coupon)";
 
-const recentWrong = (ip: string) => (wrong.get(ip) ?? []).filter((t) => t > Date.now() - WRONG_WINDOW_MS);
-export const tooManyWrongCodes = (ip: string) => recentWrong(ip).length >= WRONG_MAX;
-export function noteWrongCode(ip: string) {
-  if (wrong.size > 5000) wrong.clear();
-  wrong.set(ip, [...recentWrong(ip), Date.now()]);
+export const tooManyWrongCodes = async (ip: string) =>
+  (await db.loginAttempt.count({ where: { email: WRONG, ipAddress: ip, createdAt: { gte: new Date(Date.now() - WRONG_WINDOW_MS) } } })) >= WRONG_MAX;
+export async function noteWrongCode(ip: string) {
+  await db.loginAttempt.create({ data: { email: WRONG, ipAddress: ip, succeeded: true } });
 }

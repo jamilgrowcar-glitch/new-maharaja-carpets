@@ -6,8 +6,7 @@
 //  add users, products, orders, bookings and quotations with new
 //  migrations, so nothing here needs to be thrown away.
 //
-//  Uses SQLite (one file), on the live site too. MySQL has never
-//  been tested and would need new migrations, not just a new provider.
+//  This version uses PostgreSQL (Supabase), for hosting on Vercel.
 // ─────────────────────────────────────────────────────────────
 
 generator client {
@@ -16,7 +15,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 /// One row (id = 1) holding the brand and contact details shown across the site.

@@ -30,7 +30,7 @@ function statusWhere(status: string | undefined, now: string): Prisma.SalesQuota
 export function whereFrom(f: Filters): Prisma.SalesQuotationWhereInput {
   const and: Prisma.SalesQuotationWhereInput[] = [statusWhere(f.status, today())];
   for (const w of (f.q ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 6)) {
-    and.push({ OR: ["number", "customerName", "contactPerson", "phone", "email", "subject", "reference", "customerRef"].map((k) => ({ [k]: { contains: w } })) });
+    and.push({ OR: ["number", "customerName", "contactPerson", "phone", "email", "subject", "reference", "customerRef"].map((k) => ({ [k]: { contains: w, mode: "insensitive" as const } })) });
   }
   if (f.from && isYmd(f.from)) and.push({ date: { gte: f.from } });
   if (f.to && isYmd(f.to)) and.push({ date: { lte: f.to } });

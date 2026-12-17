@@ -194,3 +194,14 @@ I can't promise these work until they have been tried. Part 7 of [DEPLOYMENT.md]
   database setup, not by visitors. The suggested fix installs an older, incompatible Prisma, so it was not applied.
   Update Prisma when a fixed version is released.
 - On a phone, the 7-day booking grid in admin still scrolls sideways.
+
+## Supabase and Vercel version (17 December 2026)
+
+Tested on this computer with an in-memory PostgreSQL and a small stand-in for Supabase's file store, not on Supabase or Vercel themselves.
+
+- Automated tests of pages, forms and staff roles; locked tables; files in private storage; stock, invoice numbers and sign-in limits.
+- In a browser: shop 24 of 25 (one main menu check failed and was not looked into), services 16 of 16, security 13 of 13, browser protection 6 of 6.
+- The setup tool, and an online backup put back into a second, empty database.
+
+**Not run on this version:** the browser checks of the admin pages, offers and quotations, and the repeat of the attack tests. They passed on the earlier version.
+Two customers acting at exactly the same moment could not be proven, because the test database does one thing at a time.

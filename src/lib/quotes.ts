@@ -334,6 +334,9 @@ export async function convertToOrder(requestId: number, by: { staffId: number })
   const ref = quoteRef(r.number, q.version);
 
   const order = await db.$transaction(async (tx) => {
+    // Two clicks at the same moment must not make two orders.
+    const first = await tx.quoteRequest.updateMany({ where: { id: r.id, status: r.status, orders: { none: { status: { not: "cancelled" } } } }, data: { status: "converted" } });
+    if (first.count === 0) throw new QuoteError("This request was just changed. Please reload the page.");
     const seq = await nextSequence(tx, "order");
     const o = await tx.order.create({
       data: {
@@ -389,7 +392,6 @@ export async function convertToOrder(requestId: number, by: { staffId: number })
         history: { create: { status: "pending_payment", note: `Order created from approved quotation ${ref}. Waiting for payment.`, byUserId: by.staffId } },
       },
     });
-    await tx.quoteRequest.update({ where: { id: r.id }, data: { status: "converted" } });
     await tx.quoteEvent.create({ data: { requestId: r.id, status: "converted", byUserId: by.staffId, note: `Order ${o.number} created for ${formatINR(q.totalPaise)}.` } });
     return o;
   });

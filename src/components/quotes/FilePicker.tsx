@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FileText, Paperclip, X } from "lucide-react";
-import { shrink } from "@/components/booking/BookingForm";
+import { shrinkPhoto } from "@/lib/shrink";
+import { MAX_UPLOAD_MB } from "@/lib/upload-limits";
 
 const MB = 1024 * 1024;
 
@@ -10,7 +11,7 @@ const MB = 1024 * 1024;
  * Chooser for photos and PDF documents, with previews. Photos are made smaller in the browser before
  * upload (the server re-checks and re-saves everything).
  */
-export function FilePicker({ error, max = 10, maxMb = 10, totalMb = 24 }: { error?: string; max?: number; maxMb?: number; totalMb?: number }) {
+export function FilePicker({ error, max = 10, totalMb = MAX_UPLOAD_MB }: { error?: string; max?: number; totalMb?: number }) {
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<{ file: File; url: string | null }[]>([]);
   const [note, setNote] = useState("");
@@ -30,13 +31,13 @@ export function FilePicker({ error, max = 10, maxMb = 10, totalMb = 24 }: { erro
     const current = files.map((f) => f.file);
     const picked = [...(chosen ?? [])];
     const usable = picked.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name) || f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
-    const prepared = await Promise.all(usable.map((f) => (f.type.startsWith("image/") ? shrink(f) : Promise.resolve(f))));
-    const tooBig = prepared.filter((f) => f.size > maxMb * MB);
-    let merged = [...current, ...prepared.filter((f) => f.size <= maxMb * MB)].slice(0, max);
+    const prepared = await Promise.all(usable.map((f) => (f.type.startsWith("image/") ? shrinkPhoto(f, (totalMb * MB) / 10) : Promise.resolve(f))));
+    const tooBig = prepared.filter((f) => f.size > totalMb * MB);
+    let merged = [...current, ...prepared.filter((f) => f.size <= totalMb * MB)].slice(0, max);
     while (merged.reduce((s, f) => s + f.size, 0) > totalMb * MB) merged = merged.slice(0, -1);
     const msgs = [
       picked.length > usable.length ? `${picked.length - usable.length} file(s) skipped: only photos and PDFs can be added.` : "",
-      tooBig.length ? `${tooBig.length} file(s) over ${maxMb} MB left out.` : "",
+      tooBig.length ? `${tooBig.length} file(s) over ${totalMb} MB left out. Send large documents by WhatsApp or email.` : "",
       current.length + prepared.length - tooBig.length > merged.length ? `Only ${max} files, ${totalMb} MB in total, can be added.` : "",
     ];
     setNote(msgs.filter(Boolean).join(" "));
@@ -74,7 +75,7 @@ export function FilePicker({ error, max = 10, maxMb = 10, totalMb = 24 }: { erro
       </ul>
       {note && <p role="status" className="mt-2 text-sm text-gold-ink">{note}</p>}
       {error && <p className="field-error">{error}</p>}
-      <p className="mt-2 text-xs text-stone">Photos (JPG, PNG, WebP) or PDF, up to {maxMb} MB each and {max} files. Location data stored in photos is removed.</p>
+      <p className="mt-2 text-xs text-stone">Photos (JPG, PNG, WebP) or PDF, up to {max} files and {totalMb} MB together. Large photos are made smaller before sending. Location data stored in photos is removed.</p>
     </div>
   );
 }

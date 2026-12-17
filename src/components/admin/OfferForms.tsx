@@ -172,7 +172,7 @@ export function CampaignForm({ initial: v, categories, products, coupons }: { in
                 <CheckBox name="removeImage" label="Remove this picture" />
               </>
             )}
-            <Field name="image" label={v.imageUrl ? "Replace the picture" : "Picture"} type="file" accept="image/jpeg,image/png,image/webp" error={e.image} hint="Optional. A wide photo works best, 8 MB at most. Use only pictures you may publish." />
+            <Field name="image" label={v.imageUrl ? "Replace the picture" : "Picture"} type="file" accept="image/jpeg,image/png,image/webp" error={e.image} hint="Optional. A wide photo works best. Use only pictures you may publish." />
           </div>
           <Field name="imageAlt" label="Describe the picture" maxLength={200} defaultValue={v.imageAlt} error={e.imageAlt} hint="Read out to blind visitors" />
         </div>

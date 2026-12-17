@@ -3,6 +3,7 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { INDIAN_STATES } from "@/lib/india";
+import { FileInput } from "@/components/forms/FileInput";
 
 /**
  * Small form building blocks shared by the account, checkout and admin forms.
@@ -17,7 +18,11 @@ export function Field({ name, label, error, hint, id, className = "", ...rest }:
   return (
     <div className={className}>
       <label htmlFor={fid} className="field-label">{label}{rest.required && <span aria-hidden="true"> *</span>}</label>
-      <input id={fid} name={name} className="input" aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
+      {rest.type === "file" ? (
+        <FileInput id={fid} name={name} className="input" aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
+      ) : (
+        <input id={fid} name={name} className="input" aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...rest} />
+      )}
       {hint && <p id={`${fid}-hint`} className="field-hint">{hint}</p>}
       {error && <p id={`${fid}-err`} className="field-error">{error}</p>}
     </div>

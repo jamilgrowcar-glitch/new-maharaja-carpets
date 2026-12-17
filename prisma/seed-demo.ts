@@ -5,15 +5,11 @@
  */
 import "dotenv/config";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { databaseAdapter } from "../src/lib/db-connection";
 import { demoProducts } from "./demo-products";
 import { lowestPrice } from "../src/lib/money";
 
-const url = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
-const db = new PrismaClient({
-  adapter: url.startsWith("mysql") ? new PrismaMariaDb(url) : new PrismaBetterSqlite3({ url }),
-});
+const db = new PrismaClient({ adapter: databaseAdapter() });
 
 const slugify = (t: string) =>
   t.toLowerCase().replace(/&/g, "and").replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");

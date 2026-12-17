@@ -1,31 +1,42 @@
 import "server-only";
-import { PrismaClient } from "@/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { PrismaClient, type Prisma } from "@/generated/prisma/client";
+import { databaseAdapter } from "@/lib/db-connection";
 
-/**
- * The single database connection used by the whole app.
- *
- * - DATABASE_URL starting with "file:"  -> SQLite (tested; used on the live site too)
- * - DATABASE_URL starting with "mysql:" -> MySQL. Not ready: the schema and migrations are
- *   for SQLite, so this needs new migrations and a full test first.
- */
-function createClient() {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    throw new Error(
-      "DATABASE_URL is not set. Copy .env.example to .env and check the database line.",
-    );
-  }
-  const adapter = url.startsWith("mysql")
-    ? new PrismaMariaDb(url)
-    : new PrismaBetterSqlite3({ url });
-  return new PrismaClient({ adapter });
-}
+type Tx = Prisma.TransactionClient;
+type TxOptions = { maxWait?: number; timeout?: number };
+
+const client = () => new PrismaClient({ adapter: databaseAdapter() });
 
 // Re-use one client during development so hot reloads don't open new connections.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const base = globalForPrisma.prisma ?? client();
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = base;
 
-export const db = globalForPrisma.prisma ?? createClient();
+/**
+ * Runs a piece of work that others with the same name have to wait for, also on other copies of the website.
+ * Needed where something is first counted or checked and then changed: stock, booking places, invoice numbers,
+ * coupon limits, sign-in tries. The database lets go of the lock by itself when the work ends or fails.
+ */
+export function inTurn<T>(name: string, work: (tx: Tx) => Promise<T>, options?: TxOptions): Promise<T> {
+  return base.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(727, hashtext(${name}))`;
+      return work(tx);
+    },
+    { maxWait: 10_000, timeout: 15_000, ...options },
+  );
+}
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+/**
+ * The single database connection used by the whole app.
+ * Every db.$transaction(async (tx) => ...) takes turns with the others, so its checks stay true until it is finished.
+ */
+export const db = new Proxy(base, {
+  get(target, key) {
+    if (key === "$transaction") {
+      return (work: unknown, options?: TxOptions) =>
+        typeof work === "function" ? inTurn("shop", work as (tx: Tx) => Promise<unknown>, options) : target.$transaction(work as Prisma.PrismaPromise<unknown>[]);
+    }
+    return Reflect.get(target, key, target);
+  },
+}) as PrismaClient;

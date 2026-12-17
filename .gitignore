@@ -14,11 +14,11 @@ next-env.d.ts
 /prisma/*.db-wal
 /prisma/*.db-shm
 /backups/
-/hostinger/upload/
 
 # secrets: never commit these
 .env
 .env.local
+.env.online
 .env.*.local
 
 # uploads stored on disk (back these up separately, see README)

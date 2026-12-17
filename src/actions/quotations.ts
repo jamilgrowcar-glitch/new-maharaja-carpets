@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { isGstin, isIndianState, stateCode } from "@/lib/india";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { rupeesToPaise } from "@/lib/money";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limits";
 import { UploadError } from "@/lib/uploads";
 import { customerSchema, editorSchema, isEmail, isPhone, readCustomer, readGst, readMoney, templateSchema, toTemplate, type CustomerState } from "@/lib/quotation/editor";
 import { saveQuotationImage } from "@/lib/quotation/files";
@@ -62,13 +63,13 @@ export async function findCustomersAction(q: string): Promise<CustomerHit[]> {
   const staff = await requireStaff("quotations.edit");
   const words = String(q).trim().split(/\s+/).filter(Boolean).slice(0, 5);
   const saved = await db.quoteContact.findMany({
-    where: { isActive: true, AND: words.map((w) => ({ OR: ["name", "contactPerson", "phone", "email", "gstin", "billCity"].map((k) => ({ [k]: { contains: w } })) })) },
+    where: { isActive: true, AND: words.map((w) => ({ OR: ["name", "contactPerson", "phone", "email", "gstin", "billCity"].map((k) => ({ [k]: { contains: w, mode: "insensitive" as const } })) })) },
     orderBy: words.length ? { name: "asc" } : { updatedAt: "desc" },
     take: 12,
   });
   const hits: CustomerHit[] = saved.map((c) => ({ key: `c${c.id}`, label: c.name, detail: [c.contactPerson, c.phone, c.billCity].filter(Boolean).join(" · "), contactId: c.id, websiteUserId: null, customer: customerOf(c) }));
   if (words.length && can(staff, "customers.view")) {
-    const users = await db.user.findMany({ where: { kind: "customer", isActive: true, quoteContact: null, AND: words.map((w) => ({ OR: [{ name: { contains: w } }, { email: { contains: w } }, { phone: { contains: w } }] })) }, select: { id: true }, take: 8 });
+    const users = await db.user.findMany({ where: { kind: "customer", isActive: true, quoteContact: null, AND: words.map((w) => ({ OR: [{ name: { contains: w, mode: "insensitive" as const } }, { email: { contains: w, mode: "insensitive" as const } }, { phone: { contains: w, mode: "insensitive" as const } }] })) }, select: { id: true }, take: 8 });
     for (const u of users) {
       const a = await customerFromAccount(u.id);
       if (a) hits.push({ key: `u${u.id}`, label: a.customer.name, detail: `Website account · ${a.customer.email}`, contactId: null, websiteUserId: u.id, customer: a.customer });
@@ -314,7 +315,7 @@ export async function importMasterAction(_p: ImportState, fd: FormData): Promise
   const staff = await requireStaff("quotations.master");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { message: "Choose an Excel (.xlsx) or CSV file first." };
-  if (file.size > 5 * 1024 * 1024) return { message: "The file is larger than 5 MB." };
+  if (file.size > MAX_UPLOAD_BYTES) return { message: `The file is larger than ${MAX_UPLOAD_MB} MB.` };
   const r = await attempt(async () => checkImport(readSheetFile(new Uint8Array(await file.arrayBuffer())), can(staff, "quotations.cost")));
   if ("problem" in r) return { message: r.problem };
   const { changes, ...check } = r.value;

@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { db } from "@/lib/db";
+import { db, inTurn } from "@/lib/db";
 import { hasPermission, type Permission } from "@/lib/permissions";
 
 /**
@@ -35,28 +35,23 @@ export async function requestMeta() {
 
 /**
  * Call before checking a password. Returns null when there were too many wrong tries, otherwise the id for loginSucceeded().
- * - The try is written down first and counted after, so many tries at the same moment can't slip through.
+ * - Tries are counted and written down one after the other, so many tries at the same moment can't slip through.
  * - Staff and customer sign-ins are counted apart, and five wrong tries only block the connection they came from:
  *   a stranger can't lock the owner out. When an account is attacked from many connections at once, only
  *   connections that signed in to it before may go on.
  */
 export async function startLogin(kind: "staff" | "customer", email: string, ip: string): Promise<number | null> {
   const account = kind === "staff" ? email : `customer:${email}`;
-  const mine = await db.loginAttempt.create({ data: { email: account, ipAddress: ip, succeeded: false } });
-  const earlier = { id: { lt: mine.id }, succeeded: false, createdAt: { gte: new Date(Date.now() - FAILURE_WINDOW_MS) } };
-  const [here, byIp, everywhere] = await Promise.all([
-    db.loginAttempt.count({ where: { ...earlier, email: account, ipAddress: ip } }),
-    db.loginAttempt.count({ where: { ...earlier, ipAddress: ip } }),
-    db.loginAttempt.count({ where: { ...earlier, email: account } }),
-  ]);
-  let blocked = here >= MAX_FAILURES || byIp >= MAX_FAILURES_PER_IP;
-  if (!blocked && everywhere >= MAX_FAILURES_PER_ACCOUNT) {
-    blocked = (await db.loginAttempt.count({ where: { email: account, ipAddress: ip, succeeded: true } })) === 0;
-  }
-  if (!blocked) return mine.id;
-  // Refused tries are not kept, so waiting 15 minutes is always enough.
-  await db.loginAttempt.deleteMany({ where: { id: mine.id } });
-  return null;
+  return inTurn(`login:${kind}`, async (tx) => {
+    const wrong = { succeeded: false, createdAt: { gte: new Date(Date.now() - FAILURE_WINDOW_MS) } };
+    const here = await tx.loginAttempt.count({ where: { ...wrong, email: account, ipAddress: ip } });
+    const byIp = await tx.loginAttempt.count({ where: { ...wrong, ipAddress: ip } });
+    // Refused tries are not kept, so waiting 15 minutes is always enough.
+    if (here >= MAX_FAILURES || byIp >= MAX_FAILURES_PER_IP) return null;
+    const everywhere = await tx.loginAttempt.count({ where: { ...wrong, email: account } });
+    if (everywhere >= MAX_FAILURES_PER_ACCOUNT && (await tx.loginAttempt.count({ where: { email: account, ipAddress: ip, succeeded: true } })) === 0) return null;
+    return (await tx.loginAttempt.create({ data: { email: account, ipAddress: ip, succeeded: false } })).id;
+  });
 }
 
 export async function loginSucceeded(attemptId: number) {
@@ -69,12 +64,12 @@ export async function loginSucceeded(attemptId: number) {
  */
 export async function takeTurn(form: "registration" | "booking" | "quote" | "order", ip: string, max = 10) {
   const email = `(${form})`;
-  const mine = await db.loginAttempt.create({ data: { email, ipAddress: ip, succeeded: true } });
-  const giveBack = async () => void (await db.loginAttempt.deleteMany({ where: { id: mine.id } }));
-  const used = await db.loginAttempt.count({ where: { email, ipAddress: ip, id: { lt: mine.id }, createdAt: { gte: new Date(Date.now() - 3600_000) } } });
-  if (used < max) return { giveBack };
-  await giveBack();
-  return null;
+  const mine = await inTurn(`turn:${form}`, async (tx) => {
+    const used = await tx.loginAttempt.count({ where: { email, ipAddress: ip, createdAt: { gte: new Date(Date.now() - 3600_000) } } });
+    return used < max ? tx.loginAttempt.create({ data: { email, ipAddress: ip, succeeded: true } }) : null;
+  });
+  if (!mine) return null;
+  return { giveBack: async () => void (await db.loginAttempt.deleteMany({ where: { id: mine.id } })) };
 }
 
 /** Starts a session: staff use the "staff_session" cookie, customers "customer_session". */

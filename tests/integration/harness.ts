@@ -3,24 +3,20 @@
  * The project's own database, uploads, .env and accounts are never read or changed:
  * every account here exists only for the length of one test run.
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { vi } from "vitest";
+import { startPostgres } from "./postgres";
 
-const Database = createRequire(import.meta.url)("better-sqlite3");
 const project = process.cwd();
 export const tmp = mkdtempSync(path.join(os.tmpdir(), "maharaja-test-"));
-const file = path.join(tmp, "test.db");
-const raw = new Database(file);
-const migrations = path.join(project, "prisma", "migrations");
-for (const d of readdirSync(migrations, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name).sort()) {
-  raw.exec(readFileSync(path.join(migrations, d, "migration.sql"), "utf8"));
-}
-raw.close();
+const server = await startPostgres(path.join(project, "prisma", "migrations"));
+/** The database itself, for looking past the website's own code. */
+export const pg = server.pg;
 
-process.env.DATABASE_URL = `file:${file}`;
+process.env.DATABASE_URL = server.url;
+for (const k of Object.keys(process.env)) if (/^(SUPABASE|DATABASE_CA|VERCEL)/.test(k)) delete process.env[k];
 for (const k of Object.keys(process.env)) if (/^(RAZORPAY|SMTP)_/.test(k)) delete process.env[k];
 // Uploads and stored photos go to the temporary folder too.
 process.cwd = () => tmp;
@@ -57,7 +53,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push() {}, replace() {}, refresh() {} }),
 }));
 
-export const cleanUp = () => rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+export const cleanUp = async () => {
+  await server.stop();
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+};
 
 type Value = string | number | boolean | File | null | undefined | (string | number | File)[];
 /** Builds a form post. true = ticked box; false/null = left out; arrays repeat the field. */
