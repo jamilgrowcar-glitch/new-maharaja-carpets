@@ -1,0 +1,1319 @@
+// ─────────────────────────────────────────────────────────────
+//  Database design (Prisma schema)
+//
+//  Phase 1 contains the foundation tables: site settings, the
+//  product category tree and the service catalogue. Later phases
+//  add users, products, orders, bookings and quotations with new
+//  migrations, so nothing here needs to be thrown away.
+//
+//  Uses SQLite (one file), on the live site too. MySQL has never
+//  been tested and would need new migrations, not just a new provider.
+// ─────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// One row (id = 1) holding the brand and contact details shown across the site.
+/// Editable from the admin dashboard in a later phase.
+model SiteSetting {
+  id                     Int      @id @default(1)
+  brandName              String
+  tagline                String   @default("")
+  logoUrl                String?
+  phone                  String   @default("")
+  email                  String   @default("")
+  /// International format, digits only, e.g. 919876543210
+  whatsappNumber         String   @default("")
+  addressLine            String   @default("")
+  city                   String   @default("")
+  state                  String   @default("")
+  pincode                String   @default("")
+  gstin                  String   @default("")
+  /// Opening hours text, e.g. "Mon–Sat, 9 am – 7 pm"
+  businessHours          String   @default("")
+  /// Delivery charge per order in paise, including GST (0 = no charge)
+  deliveryFeePaise       Int      @default(0)
+  /// Orders at or above this amount get free delivery. Null = never free.
+  freeDeliveryAbovePaise Int?
+  /// Start of invoice numbers, e.g. INV → INV/2026-27/00001
+  invoicePrefix          String   @default("INV")
+  /// Days bookings are taken: 0 = Sunday … 6 = Saturday, comma-separated
+  bookingDays            String   @default("1,2,3,4,5,6")
+  /// Earliest booking: this many hours from now
+  bookingNoticeHours     Int      @default(24)
+  /// Latest booking: this many days ahead
+  bookingMaxDays         Int      @default(30)
+  /// Days a quotation stays valid unless changed on the quotation
+  quoteValidityDays      Int      @default(15)
+  /// Standard terms printed on quotations (payment, delivery, warranty...). Empty until the business writes them.
+  quoteTerms             String   @default("")
+  /// Social media pages shown in the footer (full https:// addresses). Empty = not shown.
+  socialFacebook         String   @default("")
+  socialInstagram        String   @default("")
+  socialYoutube          String   @default("")
+  socialLinkedin         String   @default("")
+  /// Search engines: false asks them not to index the site (e.g. while testing).
+  allowIndexing          Boolean  @default(true)
+  /// Google Search Console verification code (the content="..." part only)
+  googleVerification     String   @default("")
+  /// Description used when a page has none of its own
+  defaultMetaDescription String   @default("")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
+
+/// Messages rotating in the thin bar at the very top of every page.
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  message   String
+  linkUrl   String?
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Product categories, nested (e.g. Office Furniture → Ergonomic Chairs).
+model Category {
+  id             Int        @id @default(autoincrement())
+  name           String
+  slug           String     @unique
+  description    String     @default("")
+  imageUrl       String?
+  parentId       Int?
+  parent         Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children       Category[] @relation("CategoryTree")
+  sortOrder      Int        @default(0)
+  isActive       Boolean    @default(true)
+  /// Show this top-level category in the main navigation bar.
+  showInNav      Boolean    @default(false)
+  seoTitle       String?
+  seoDescription String?
+  products       Product[]
+  coupons        Coupon[]
+  campaigns      Campaign[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([parentId])
+}
+
+/// Groups of services: Home Deep Cleaning, Sofa Cleaning, Furniture Repair, Installation...
+model ServiceCategory {
+  id             Int       @id @default(autoincrement())
+  name           String
+  slug           String    @unique
+  /// cleaning | furniture | installation
+  division       String
+  summary        String    @default("")
+  description    String    @default("")
+  imageUrl       String?
+  sortOrder      Int       @default(0)
+  isActive       Boolean   @default(true)
+  seoTitle       String?
+  seoDescription String?
+  services       Service[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+/// A single bookable or quotable service, e.g. "Leather sofa cleaning".
+model Service {
+  id                 Int             @id @default(autoincrement())
+  name               String
+  slug               String          @unique
+  categoryId         Int
+  category           ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  summary            String          @default("")
+  /// book = fixed booking form, quote = needs inspection / quotation
+  bookingMode        String          @default("book")
+  /// Price in paise (₹1 = 100 paise). Null = price shared after inspection.
+  startingPricePaise Int?
+  sortOrder          Int             @default(0)
+  isActive           Boolean         @default(true)
+  bookings           Booking[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([categoryId])
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Service bookings (Phase 4)
+//  Dates are India calendar dates stored as "YYYY-MM-DD"; slot times are minutes after midnight (India time).
+// ─────────────────────────────────────────────────────────────
+
+/// A daily time slot customers can choose, e.g. "9 am – 12 pm".
+model BookingSlot {
+  id           Int       @id @default(autoincrement())
+  label        String
+  startMinutes Int
+  endMinutes   Int
+  /// How many bookings can share this slot on one day (e.g. number of teams)
+  capacity     Int       @default(2)
+  isActive     Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  bookings     Booking[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// How many places of a slot are taken on a date. Changed with conditional updates so a slot is never overfilled.
+model BookingSlotUsage {
+  date   String
+  slotId Int
+  used   Int    @default(0)
+
+  @@id([date, slotId])
+}
+
+/// Days with no bookings (holidays, closures).
+model BookingBlackout {
+  id        Int      @id @default(autoincrement())
+  date      String   @unique
+  reason    String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model Booking {
+  id               Int            @id @default(autoincrement())
+  /// BK-100001
+  number           String         @unique
+  /// Secret for the guest link to this booking
+  accessToken      String
+  userId           Int?
+  user             User?          @relation("BookingCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  serviceId        Int?
+  service          Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceName      String
+  categoryName     String
+  /// cleaning | furniture | installation
+  division         String
+  /// service = the job itself; inspection = site visit to measure / assess and quote
+  visitType        String         @default("service")
+  date             String
+  slotId           Int?
+  slot             BookingSlot?   @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  slotLabel        String
+  slotStartMinutes Int
+  /// requested | confirmed | in_progress | completed | cancelled
+  status           String         @default("requested")
+  customerName     String
+  email            String
+  phone            String
+  addrLine1        String
+  addrLine2        String         @default("")
+  addrLandmark     String         @default("")
+  addrCity         String
+  addrState        String
+  addrPincode      String
+  /// Answers to the service questions, JSON: [{ "label": "...", "value": "..." }]
+  details          String         @default("[]")
+  customerNote     String         @default("")
+  adminNote        String         @default("")
+  cancelReason     String         @default("")
+  assignedToId     Int?
+  assignedTo       User?          @relation("BookingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  confirmedAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  photos           BookingPhoto[]
+  history          BookingEvent[]
+  /// Set when the job was created from an approved quotation
+  quoteRequestId   Int?
+  quoteRequest     QuoteRequest?  @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([date, slotId])
+  @@index([userId])
+  @@index([status])
+  @@index([assignedToId])
+}
+
+/// Photos added to a booking. Kept outside the public folder (storage/bookings) and shown only to the customer and staff.
+model BookingPhoto {
+  id         Int      @id @default(autoincrement())
+  bookingId  Int
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fileName   String
+  width      Int
+  height     Int
+  sizeBytes  Int
+  /// customer | staff
+  uploadedBy String   @default("customer")
+  createdAt  DateTime @default(now())
+
+  @@index([bookingId])
+}
+
+model BookingEvent {
+  id        Int      @id @default(autoincrement())
+  bookingId Int
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  status    String
+  note      String   @default("")
+  /// Staff member who made the change (empty for the customer or the system)
+  byUserId  Int?
+  createdAt DateTime @default(now())
+
+  @@index([bookingId])
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Product catalogue (Phase 2)
+//  All money is stored in paise (₹1 = 100 paise) as whole numbers.
+// ─────────────────────────────────────────────────────────────
+
+model Brand {
+  id        Int       @id @default(autoincrement())
+  name      String
+  slug      String    @unique
+  logoUrl   String?
+  isActive  Boolean   @default(true)
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id                    Int              @id @default(autoincrement())
+  name                  String
+  slug                  String           @unique
+  sku                   String           @unique
+  categoryId            Int
+  category              Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brandId               Int?
+  brand                 Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  shortDescription      String           @default("")
+  description           String           @default("")
+  material              String           @default("")
+  colour                String           @default("")
+  dimensions            String           @default("")
+  size                  String           @default("")
+  thickness             String           @default("")
+  warranty              String           @default("")
+  deliveryInfo          String           @default("")
+  installationAvailable Boolean          @default(false)
+  /// fixed = can be bought online; quote = "Request a quote" instead of a price
+  priceType             String           @default("fixed")
+  /// Unit the price applies to: piece, sq ft, sq m, roll, metre, set, panel
+  unit                  String           @default("piece")
+  pricePaise            Int?
+  salePricePaise        Int?
+  /// Lowest price a customer can pay (sale price, variants included). Kept up to date on save; used for sorting and price filters.
+  displayPricePaise     Int?
+  /// GST rate in percent, e.g. 18
+  gstRate               Int              @default(18)
+  /// true = the shown price already includes GST
+  priceIncludesTax      Boolean          @default(true)
+  hsnCode               String           @default("")
+  stock                 Int              @default(0)
+  lowStockThreshold     Int              @default(5)
+  isPublished           Boolean          @default(true)
+  isFeatured            Boolean          @default(false)
+  /// Demo listings created for testing. Shown with a "Demo" badge and removable in one click from admin.
+  isDemo                Boolean          @default(false)
+  sortOrder             Int              @default(0)
+  seoTitle              String?
+  seoDescription        String?
+  images                ProductImage[]
+  variants              ProductVariant[]
+  specs                 ProductSpec[]
+  cartItems             CartItem[]
+  wishlistItems         WishlistItem[]
+  orderItems            OrderItem[]
+  coupons               Coupon[]
+  campaigns             Campaign[]
+  stockMovements        StockMovement[]
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([isPublished, displayPricePaise])
+}
+
+model ProductImage {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String   @default("")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+/// Choices such as colour or size. Each variant can have its own SKU, price and stock.
+model ProductVariant {
+  id             Int             @id @default(autoincrement())
+  productId      Int
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name           String
+  sku            String          @unique
+  colour         String          @default("")
+  size           String          @default("")
+  /// Null = use the product's price
+  pricePaise     Int?
+  salePricePaise Int?
+  stock          Int             @default(0)
+  isActive       Boolean         @default(true)
+  sortOrder      Int             @default(0)
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([productId])
+}
+
+/// Extra specification rows shown in the product's specification table.
+model ProductSpec {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label     String
+  value     String
+  sortOrder Int     @default(0)
+
+  @@index([productId])
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Shopping cart
+// ─────────────────────────────────────────────────────────────
+
+/// A guest cart is found by its id in a cookie; a signed-in customer's cart by userId.
+model Cart {
+  id        String     @id
+  userId    Int?       @unique
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  /// Coupon the customer entered. Checked again on every page and when the order is placed.
+  couponId  Int?
+  coupon    Coupon?    @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id        Int             @id @default(autoincrement())
+  cartId    String
+  cart      Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId Int?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([cartId])
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Staff accounts, roles and audit trail
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id                 Int             @id @default(autoincrement())
+  name               String
+  email              String          @unique
+  phone              String          @default("")
+  passwordHash       String
+  /// staff = can sign in to /admin; customer = shop account
+  kind               String          @default("customer")
+  isActive           Boolean         @default(true)
+  lastLoginAt        DateTime?
+  /// Set when an admin gives a temporary password; the staff member must choose a new one at next sign-in.
+  mustChangePassword Boolean         @default(false)
+  roles              UserRole[]
+  sessions           Session[]
+  activity           ActivityLog[]
+  cart               Cart?
+  addresses          Address[]
+  wishlist           WishlistItem[]
+  orders             Order[]
+  passwordResets     PasswordReset[]
+  bookings           Booking[]       @relation("BookingCustomer")
+  assignedBookings   Booking[]       @relation("BookingAssignee")
+  quoteRequests      QuoteRequest[]  @relation("QuoteCustomer")
+  assignedQuotes     QuoteRequest[]  @relation("QuoteAssignee")
+  quoteContact       QuoteContact?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+}
+
+model Role {
+  id          Int        @id @default(autoincrement())
+  name        String     @unique
+  description String     @default("")
+  /// Comma-separated permission keys, e.g. "products.view,products.edit". "*" = everything.
+  permissions String     @default("")
+  users       UserRole[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model UserRole {
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId Int
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model Session {
+  id        Int      @id @default(autoincrement())
+  /// SHA-256 hash of the cookie token (the token itself is never stored)
+  tokenHash String   @unique
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ipAddress String   @default("")
+  userAgent String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Failed sign-in attempts, used to slow down password guessing.
+model LoginAttempt {
+  id        Int      @id @default(autoincrement())
+  email     String
+  ipAddress String
+  succeeded Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+}
+
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String   @default("")
+  summary    String   @default("")
+  ipAddress  String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+/// One-time password reset links (only the hash of the token is stored).
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Customers, orders and payments (Phase 3)
+// ─────────────────────────────────────────────────────────────
+
+/// Saved delivery addresses of a customer.
+model Address {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// e.g. Home, Office
+  label       String   @default("")
+  fullName    String
+  phone       String
+  line1       String
+  line2       String   @default("")
+  landmark    String   @default("")
+  city        String
+  state       String
+  pincode     String
+  /// For business purchases: GST number and registered name, printed on the invoice
+  gstin       String   @default("")
+  companyName String   @default("")
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model WishlistItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+/// An order. Prices, tax and the address are copied in at the time of purchase,
+/// so later product or address changes never alter a past order.
+model Order {
+  id             Int           @id @default(autoincrement())
+  /// Shown to the customer, e.g. MH-100001
+  number         String        @unique
+  /// Secret used in the order link sent to guests
+  accessToken    String        @unique
+  userId         Int?
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Cart the order came from: an older unpaid order from the same cart is cancelled when a new one is placed
+  cartId         String?
+  /// pending_payment | confirmed | processing | shipped | delivered | cancelled
+  status         String        @default("pending_payment")
+  /// unpaid | paid | failed | refunded
+  paymentStatus  String        @default("unpaid")
+  customerName   String
+  email          String
+  phone          String
+  shipName       String
+  shipPhone      String
+  shipLine1      String
+  shipLine2      String        @default("")
+  shipLandmark   String        @default("")
+  shipCity       String
+  shipState      String
+  shipPincode    String
+  buyerGstin     String        @default("")
+  buyerCompany   String        @default("")
+  /// Sum of the line prices as shown to the customer
+  subtotalPaise  Int
+  /// Taken off by the coupon. GST and the total are worked out after this.
+  discountPaise  Int           @default(0)
+  couponId       Int?
+  coupon         Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  /// The code as it was at the time, kept if the coupon is later changed
+  couponCode     String        @default("")
+  taxablePaise   Int
+  taxPaise       Int
+  cgstPaise      Int           @default(0)
+  sgstPaise      Int           @default(0)
+  igstPaise      Int           @default(0)
+  deliveryPaise  Int           @default(0)
+  totalPaise     Int
+  /// intra = CGST + SGST, inter = IGST, unknown = business state not set yet
+  taxType        String
+  sellerState    String        @default("")
+  customerNote   String        @default("")
+  adminNote      String        @default("")
+  trackingInfo   String        @default("")
+  /// Stock is held for the customer until this time; unpaid orders are cancelled after it
+  reservedUntil  DateTime?
+  stockReleased  Boolean       @default(false)
+  /// Paid through a test gateway: no real money was taken
+  isTest         Boolean       @default(false)
+  placedAt       DateTime      @default(now())
+  paidAt         DateTime?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  cancelledAt    DateTime?
+  items          OrderItem[]
+  payments       Payment[]
+  history        OrderEvent[]
+  invoice        Invoice?
+  /// Set when the order was created from an approved quotation
+  quoteRequestId Int?
+  quoteRequest   QuoteRequest? @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([status, placedAt])
+  @@index([cartId])
+  @@index([couponId])
+}
+
+model OrderItem {
+  id               Int             @id @default(autoincrement())
+  orderId          Int
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        Int?
+  product          Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId        Int?
+  variant          ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  name             String
+  variantName      String          @default("")
+  sku              String
+  hsnCode          String          @default("")
+  unit             String          @default("piece")
+  quantity         Int
+  /// Price per unit as shown in the shop
+  unitPricePaise   Int
+  /// This line's share of the coupon, in the same terms as the price (with or without GST)
+  discountPaise    Int             @default(0)
+  priceIncludesTax Boolean
+  gstRate          Int
+  taxablePaise     Int
+  taxPaise         Int
+  totalPaise       Int
+  isDemo           Boolean         @default(false)
+
+  @@index([orderId])
+}
+
+/// Timeline of an order: placed, paid, shipped, notes from staff...
+model OrderEvent {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    String
+  note      String   @default("")
+  /// Staff member who made the change (empty for the customer or the system)
+  byUserId  Int?
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+/// A payment attempt with the gateway. Only marked "paid" after the server has verified it.
+model Payment {
+  id                Int      @id @default(autoincrement())
+  orderId           Int
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// razorpay | test_gateway
+  provider          String
+  providerOrderId   String   @unique
+  providerPaymentId String?  @unique
+  amountPaise       Int
+  currency          String   @default("INR")
+  /// created | paid | failed
+  status            String   @default("created")
+  method            String   @default("")
+  errorMessage      String   @default("")
+  /// How payment was confirmed: signature (checked with the gateway) or webhook
+  verifiedVia       String   @default("")
+  isTest            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([orderId])
+}
+
+/// Razorpay webhook events received, so the same event is never processed twice.
+model PaymentWebhookEvent {
+  id          Int       @id @default(autoincrement())
+  eventId     String    @unique
+  event       String
+  payload     String
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+/// GST invoice, issued when an order is paid. Seller details are copied at issue time.
+model Invoice {
+  id            Int      @id @default(autoincrement())
+  /// e.g. INV/2026-27/00001 (test orders: TEST/2026-27/00001)
+  number        String   @unique
+  orderId       Int      @unique
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  financialYear String
+  sellerName    String
+  sellerAddress String
+  sellerGstin   String   @default("")
+  sellerState   String   @default("")
+  issuedAt      DateTime @default(now())
+}
+
+/// Every change to stock, with the reason, so stock levels can be explained.
+model StockMovement {
+  id         Int             @id @default(autoincrement())
+  productId  Int
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId  Int?
+  variant    ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  /// + adds stock, - removes it
+  change     Int
+  stockAfter Int
+  /// order | order_cancelled | adjustment | product_edit
+  reason     String
+  note       String          @default("")
+  orderId    Int?
+  userId     Int?
+  createdAt  DateTime        @default(now())
+
+  @@index([productId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Quotations (Phase 5)
+// ─────────────────────────────────────────────────────────────
+
+/// A customer's request for a quotation: project details, measurements and files.
+/// Staff answer it with one or more priced quotations (versions).
+model QuoteRequest {
+  id            Int          @id @default(autoincrement())
+  /// Shown to the customer, e.g. QT-100001
+  number        String       @unique
+  /// Secret used in the link sent to the customer
+  accessToken   String
+  userId        Int?
+  user          User?        @relation("QuoteCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  /// custom_furniture | bulk_order | commercial_cleaning | flooring | wallpaper | curtains_blinds | installation | other
+  projectType   String
+  /// Product, service or category the customer came from, e.g. "Product: Teak dining table"
+  sourceLabel   String       @default("")
+  sourceUrl     String       @default("")
+  /// new | reviewing | quoted | changes_requested | approved | declined | converted | closed
+  status        String       @default("new")
+  customerName  String
+  email         String
+  phone         String
+  companyName   String       @default("")
+  gstin         String       @default("")
+  siteLine1     String
+  siteLine2     String       @default("")
+  siteLandmark  String       @default("")
+  siteCity      String
+  siteState     String
+  sitePincode   String
+  /// Answers about the project, JSON [{ label, value }]
+  details       String       @default("[]")
+  /// Measurements, JSON [{ area, length, width, height, unit, quantity, note }]
+  measurements  String       @default("[]")
+  /// The customer asked us to come and measure
+  siteVisit     Boolean      @default(false)
+  /// "YYYY-MM-DD" or empty
+  preferredDate String       @default("")
+  timeline      String       @default("")
+  budget        String       @default("")
+  customerNote  String       @default("")
+  adminNote     String       @default("")
+  closeReason   String       @default("")
+  assignedToId  Int?
+  assignedTo    User?        @relation("QuoteAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  files         QuoteFile[]
+  quotations    Quotation[]
+  history       QuoteEvent[]
+  orders        Order[]
+  bookings      Booking[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+/// Photos, drawings and documents attached to a quotation request (stored outside the public folder).
+model QuoteFile {
+  id           Int          @id @default(autoincrement())
+  requestId    Int
+  request      QuoteRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// photo (re-saved as WebP) | document (PDF)
+  kind         String
+  originalName String
+  fileName     String
+  mime         String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  /// customer | staff
+  uploadedBy   String       @default("customer")
+  createdAt    DateTime     @default(now())
+
+  @@index([requestId])
+}
+
+/// A priced quotation. Each change after sending makes a new version; older ones are kept.
+model Quotation {
+  id             Int             @id @default(autoincrement())
+  requestId      Int
+  request        QuoteRequest    @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  version        Int
+  /// draft | sent | approved | changes_requested | declined | superseded
+  status         String          @default("draft")
+  title          String          @default("")
+  /// Last day the prices hold, "YYYY-MM-DD"
+  validUntil     String
+  /// intra = CGST + SGST, inter = IGST, unknown = business state not set
+  taxType        String
+  sellerState    String          @default("")
+  subtotalPaise  Int             @default(0)
+  discountPaise  Int             @default(0)
+  taxablePaise   Int             @default(0)
+  taxPaise       Int             @default(0)
+  cgstPaise      Int             @default(0)
+  sgstPaise      Int             @default(0)
+  igstPaise      Int             @default(0)
+  totalPaise     Int             @default(0)
+  /// Share of the total to be paid before work starts (0 = none stated)
+  advancePercent Int             @default(0)
+  terms          String          @default("")
+  /// Message to the customer printed on the quotation
+  message        String          @default("")
+  sentAt         DateTime?
+  respondedAt    DateTime?
+  /// The customer's message when asking for changes or declining
+  response       String          @default("")
+  /// Name typed by the customer when approving online, or the staff note for an approval received another way
+  acceptedName   String          @default("")
+  acceptedIp     String          @default("")
+  /// customer (approved online) | staff (approval recorded by staff)
+  approvedVia    String          @default("")
+  createdById    Int?
+  items          QuotationItem[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([requestId, version])
+}
+
+model QuotationItem {
+  id              Int       @id @default(autoincrement())
+  quotationId     Int
+  quotation       Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  /// goods | service (decides whether it belongs in an order or a service job)
+  kind            String    @default("goods")
+  description     String
+  details         String    @default("")
+  /// HSN code for goods, SAC code for services
+  hsnSac          String    @default("")
+  unit            String    @default("piece")
+  quantity        Float
+  /// Price per unit before discount and GST
+  ratePaise       Int
+  discountPercent Float     @default(0)
+  gstRate         Int       @default(18)
+  basePaise       Int
+  discountPaise   Int
+  taxablePaise    Int
+  taxPaise        Int
+  totalPaise      Int
+  sortOrder       Int       @default(0)
+
+  @@index([quotationId])
+}
+
+/// Timeline of a quotation request. Internal notes are only shown to staff.
+model QuoteEvent {
+  id        Int          @id @default(autoincrement())
+  requestId Int
+  request   QuoteRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  status    String
+  note      String       @default("")
+  internal  Boolean      @default(false)
+  byUserId  Int?
+  createdAt DateTime     @default(now())
+
+  @@index([requestId])
+}
+
+/// Counters for order and invoice numbers.
+model Sequence {
+  key   String @id
+  value Int    @default(0)
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Content
+// ─────────────────────────────────────────────────────────────
+
+/// Editable website text and SEO overrides, keyed like "home.heroTitle" or "seo.page.about.title".
+model SiteContent {
+  key         String   @id
+  value       String
+  updatedById Int?
+  updatedAt   DateTime @updatedAt
+}
+
+/// Completed work shown on the Projects page. Only real projects should be published.
+model Project {
+  id          Int            @id @default(autoincrement())
+  title       String
+  slug        String         @unique
+  /// What kind of work, e.g. "Flooring", "Office furniture"
+  category    String         @default("")
+  location    String         @default("")
+  /// Month completed, "YYYY-MM", or empty
+  completedOn String         @default("")
+  summary     String         @default("")
+  description String         @default("")
+  isPublished Boolean        @default(false)
+  sortOrder   Int            @default(0)
+  images      ProjectImage[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model ProjectImage {
+  id        Int     @id @default(autoincrement())
+  projectId Int
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String  @default("")
+  /// before | after | photo
+  kind      String  @default("photo")
+  sortOrder Int     @default(0)
+
+  @@index([projectId])
+}
+
+model Faq {
+  id        Int      @id @default(autoincrement())
+  question  String
+  answer    String
+  /// Where it appears, e.g. "home", "shop", "services"
+  topic     String   @default("home")
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A discount code. Dates are India calendar dates "YYYY-MM-DD", both days included; "" = no limit.
+model Coupon {
+  id               Int        @id @default(autoincrement())
+  /// What the customer types, always in capitals
+  code             String     @unique
+  /// Shown to customers next to the code
+  description      String     @default("")
+  /// percent = % off; amount = fixed rupees off; delivery = no delivery charge
+  kind             String     @default("percent")
+  percent          Int        @default(0)
+  amountPaise      Int        @default(0)
+  /// Highest discount a percentage coupon can give
+  maxDiscountPaise Int?
+  /// The items the code covers must come to at least this
+  minOrderPaise    Int        @default(0)
+  startsOn         String     @default("")
+  endsOn           String     @default("")
+  totalLimit       Int?
+  perCustomerLimit Int?
+  /// Only for customers who have not ordered before
+  firstOrderOnly   Boolean    @default(false)
+  /// Leave out items that already have a sale price
+  excludeSale      Boolean    @default(false)
+  /// all = every product; selected = only the categories and products below
+  scope            String     @default("all")
+  categories       Category[]
+  products         Product[]
+  isActive         Boolean    @default(true)
+  carts            Cart[]
+  orders           Order[]
+  campaigns        Campaign[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+}
+
+/// A promotion with its own page at /offers/<slug>, shown between two dates.
+model Campaign {
+  id             Int        @id @default(autoincrement())
+  title          String
+  slug           String     @unique
+  /// Short text under the title and on the banner
+  summary        String     @default("")
+  /// Full text of the campaign page
+  body           String     @default("")
+  imageUrl       String?
+  imageAlt       String     @default("")
+  /// Optional extra button on the campaign page
+  buttonLabel    String     @default("")
+  buttonUrl      String     @default("")
+  startsOn       String     @default("")
+  endsOn         String     @default("")
+  isPublished    Boolean    @default(false)
+  showOnHome     Boolean    @default(true)
+  /// Also show the title in the thin bar above the header
+  showInBar      Boolean    @default(false)
+  sortOrder      Int        @default(0)
+  couponId       Int?
+  coupon         Coupon?    @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  categories     Category[]
+  products       Product[]
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+//  Quotation Management: quotations prepared by staff
+//
+//  Separate from QuoteRequest/Quotation above, which answer requests customers send online.
+//  Money here is whole paise stored as Float: the Int type stops at about ₹2.14 crore, and a Float
+//  holds whole paise exactly far beyond any quotation. Dates are India calendar dates "YYYY-MM-DD".
+// ─────────────────────────────────────────────────────────────
+
+/// One row (id = 1): what is printed on quotations and the starting values for new ones.
+model QuotationSetting {
+  id                Int      @id @default(1)
+  companyName       String
+  address           String   @default("")
+  /// Decides between CGST + SGST and IGST
+  state             String   @default("")
+  phone             String   @default("")
+  email             String   @default("")
+  gstin             String   @default("")
+  /// website = the website's logo, own = logoFile, none = no logo
+  logoMode          String   @default("website")
+  logoFile          String   @default("")
+  signatureFile     String   @default("")
+  signatoryName     String   @default("")
+  bankAccountName   String   @default("")
+  bankName          String   @default("")
+  bankBranch        String   @default("")
+  bankAccountNumber String   @default("")
+  bankIfsc          String   @default("")
+  bankUpi           String   @default("")
+  /// {FY} = 2026-27, {YYYY} = 2026, {0000} = running number with at least that many digits
+  numberFormat      String   @default("MHC/{FY}/{0000}")
+  validityDays      Int      @default(15)
+  intro             String   @default("")
+  gstTerms          String   @default("")
+  deliveryTerms     String   @default("")
+  paymentTerms      String   @default("")
+  installationTerms String   @default("")
+  /// One condition per line
+  otherTerms        String   @default("")
+  /// Ready-made subjects, one per line
+  subjects          String   @default("")
+  /// Staff without the approve permission must ask a manager before finalising
+  requireApproval   Boolean  @default(false)
+  /// maroon | brown | green | black
+  pdfColour         String   @default("maroon")
+  showItemGst       Boolean  @default(true)
+  showBank          Boolean  @default(false)
+  roundOff          Boolean  @default(true)
+  updatedAt         DateTime @updatedAt
+}
+
+/// Categories and subcategories of the product and service master.
+model QuoteGroup {
+  id        Int                @id @default(autoincrement())
+  name      String
+  parentId  Int?
+  parent    QuoteGroup?        @relation("QuoteGroupTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  QuoteGroup[]       @relation("QuoteGroupTree")
+  /// GST % for items here that have none of their own. Null = not set.
+  gstRate   Float?
+  sortOrder Int                @default(0)
+  isActive  Boolean            @default(true)
+  items     QuoteCatalogItem[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([parentId])
+}
+
+/// A product or service that can be put on a quotation. Prices are optional: staff type them on each quotation.
+model QuoteCatalogItem {
+  id          Int        @id @default(autoincrement())
+  groupId     Int
+  group       QuoteGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  name        String
+  description String     @default("")
+  /// goods | service
+  kind        String     @default("goods")
+  hsnSac      String     @default("")
+  unit        String     @default("piece")
+  /// Null = use the category's rate
+  gstRate     Float?
+  pricePaise  Float?
+  /// What the business pays. Only shown to staff with "quotations.cost".
+  costPaise   Float?
+  imageFile   String     @default("")
+  /// false = archived: hidden from new quotations, old quotations keep it
+  isActive    Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([groupId])
+}
+
+/// People and companies quotations are made for. Linked to their website account when they have one.
+model QuoteContact {
+  id            Int              @id @default(autoincrement())
+  userId        Int?             @unique
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name          String
+  contactPerson String           @default("")
+  phone         String           @default("")
+  email         String           @default("")
+  gstin         String           @default("")
+  billAddress   String           @default("")
+  billCity      String           @default("")
+  billState     String           @default("")
+  billPincode   String           @default("")
+  shipSame      Boolean          @default(true)
+  shipAddress   String           @default("")
+  shipCity      String           @default("")
+  shipState     String           @default("")
+  shipPincode   String           @default("")
+  note          String           @default("")
+  isActive      Boolean          @default(true)
+  quotations    SalesQuotation[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([name])
+  @@index([phone])
+}
+
+/// A quotation prepared by staff. Customer, prices, GST and (once finalised) the company details are
+/// copied in, so later changes elsewhere never alter it. Only drafts can be edited; changes after that
+/// are made in a revision, which is a new row.
+model SalesQuotation {
+  id                 Int                   @id @default(autoincrement())
+  /// e.g. MHC/2026-27/0001, revisions MHC/2026-27/0001-R1
+  number             String                @unique
+  baseNumber         String
+  revision           Int                   @default(0)
+  /// The quotation this one revises
+  previousId         Int?                  @unique
+  previous           SalesQuotation?       @relation("QuotationRevision", fields: [previousId], references: [id], onDelete: Restrict)
+  next               SalesQuotation?       @relation("QuotationRevision")
+  /// Set when a newer revision was finalised
+  supersededAt       DateTime?
+  /// draft | final | sent | accepted | rejected. "Expired" is worked out from validUntil.
+  status             String                @default("draft")
+  /// none | requested | approved | returned
+  approval           String                @default("none")
+  approvalNote       String                @default("")
+  approvedById       Int?
+  date               String
+  validUntil         String
+  subject            String                @default("")
+  intro              String                @default("")
+  reference          String                @default("")
+  preparedBy         String                @default("")
+  createdById        Int?
+  contactId          Int?
+  contact            QuoteContact?         @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  customerName       String
+  contactPerson      String                @default("")
+  phone              String                @default("")
+  email              String                @default("")
+  gstin              String                @default("")
+  billAddress        String                @default("")
+  billCity           String                @default("")
+  billState          String                @default("")
+  billPincode        String                @default("")
+  shipSame           Boolean               @default(true)
+  shipAddress        String                @default("")
+  shipCity           String                @default("")
+  shipState          String                @default("")
+  shipPincode        String                @default("")
+  customerRef        String                @default("")
+  gstTerms           String                @default("")
+  deliveryTerms      String                @default("")
+  paymentTerms       String                @default("")
+  installationTerms  String                @default("")
+  otherTerms         String                @default("")
+  /// Never printed
+  internalNote       String                @default("")
+  /// exclusive = GST is added to the prices, inclusive = prices already contain GST
+  priceMode          String                @default("exclusive")
+  /// auto = from the two states, intra, inter
+  taxMode            String                @default("auto")
+  /// What was used: intra = CGST + SGST, inter = IGST
+  taxType            String                @default("intra")
+  sellerState        String                @default("")
+  /// Discount on all items together: a percentage, or an amount
+  discountPercent    Float                 @default(0)
+  discountFixedPaise Float                 @default(0)
+  /// Transportation, installation...: JSON [{ label, amountPaise, gstRate }]
+  charges            String                @default("[]")
+  showItemGst        Boolean               @default(true)
+  showBank           Boolean               @default(false)
+  roundOff           Boolean               @default(true)
+  subtotalPaise      Float                 @default(0)
+  /// Line discounts plus the discount on all items
+  discountPaise      Float                 @default(0)
+  chargesPaise       Float                 @default(0)
+  taxablePaise       Float                 @default(0)
+  cgstPaise          Float                 @default(0)
+  sgstPaise          Float                 @default(0)
+  igstPaise          Float                 @default(0)
+  taxPaise           Float                 @default(0)
+  roundOffPaise      Float                 @default(0)
+  totalPaise         Float                 @default(0)
+  /// Company details as printed, copied when finalised (JSON). Empty on drafts.
+  company            String                @default("")
+  finalisedAt        DateTime?
+  sentAt             DateTime?
+  respondedAt        DateTime?
+  responseNote       String                @default("")
+  items              SalesQuotationItem[]
+  events             SalesQuotationEvent[]
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  @@index([contactId])
+  @@index([status])
+  @@index([date])
+  @@index([baseNumber])
+}
+
+model SalesQuotationItem {
+  id              Int            @id @default(autoincrement())
+  quotationId     Int
+  quotation       SalesQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  /// Where the item came from. Only for reports: everything printed is copied here.
+  catalogItemId   Int?
+  groupName       String         @default("")
+  name            String
+  description     String         @default("")
+  kind            String         @default("goods")
+  hsnSac          String         @default("")
+  unit            String         @default("piece")
+  quantity        Float
+  /// Null = still to be filled in (drafts only)
+  ratePaise       Float?
+  discountPercent Float          @default(0)
+  gstRate         Float?
+  amountPaise     Float          @default(0)
+  /// This line's own discount plus its share of the discount on all items
+  discountPaise   Float          @default(0)
+  taxablePaise    Float          @default(0)
+  taxPaise        Float          @default(0)
+  totalPaise      Float          @default(0)
+  sortOrder       Int            @default(0)
+
+  @@index([quotationId])
+}
+
+/// What happened to a quotation, and who did it.
+model SalesQuotationEvent {
+  id          Int            @id @default(autoincrement())
+  quotationId Int
+  quotation   SalesQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  action      String
+  note        String         @default("")
+  byUserId    Int?
+  byName      String         @default("")
+  createdAt   DateTime       @default(now())
+
+  @@index([quotationId])
+}
+
+/// Starting points for new quotations: subject, items and terms.
+model SalesQuotationTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String
+  /// Same shape as the quotation form (JSON)
+  data      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
