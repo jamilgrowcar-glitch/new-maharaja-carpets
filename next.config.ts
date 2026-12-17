@@ -23,8 +23,9 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // The pictures in "public" are sent by Vercel itself; they must not be packed into every page's program.
-  outputFileTracingExcludes: { "/*": ["./public/**", "./storage/**", "./backups/**", "./prisma/**", "./tests/**", "./scripts/**"] },
+  // The photo tool (sharp) needs its companion library, which isn't always found by itself when the pages are packed for Vercel.
+  // Don't leave folders out with outputFileTracingExcludes here: "./prisma/**" also removed node_modules/@prisma.
+  outputFileTracingIncludes: { "/*": ["./node_modules/@img/**/*"] },
   images: {
     formats: ["image/avif", "image/webp"],
     // Only product photo folders may be resized by the image service.
