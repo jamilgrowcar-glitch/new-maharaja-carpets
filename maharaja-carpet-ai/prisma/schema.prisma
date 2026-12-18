@@ -228,6 +228,7 @@ model Booking {
   /// Set when the job was created from an approved quotation
   quoteRequestId   Int?
   quoteRequest     QuoteRequest?  @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
+  lead             Lead?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
@@ -425,17 +426,17 @@ model CartItem {
 // ─────────────────────────────────────────────────────────────
 
 model User {
-  id                 Int             @id @default(autoincrement())
+  id                 Int               @id @default(autoincrement())
   name               String
-  email              String          @unique
-  phone              String          @default("")
+  email              String            @unique
+  phone              String            @default("")
   passwordHash       String
   /// staff = can sign in to /admin; customer = shop account
-  kind               String          @default("customer")
-  isActive           Boolean         @default(true)
+  kind               String            @default("customer")
+  isActive           Boolean           @default(true)
   lastLoginAt        DateTime?
   /// Set when an admin gives a temporary password; the staff member must choose a new one at next sign-in.
-  mustChangePassword Boolean         @default(false)
+  mustChangePassword Boolean           @default(false)
   roles              UserRole[]
   sessions           Session[]
   activity           ActivityLog[]
@@ -444,13 +445,21 @@ model User {
   wishlist           WishlistItem[]
   orders             Order[]
   passwordResets     PasswordReset[]
-  bookings           Booking[]       @relation("BookingCustomer")
-  assignedBookings   Booking[]       @relation("BookingAssignee")
-  quoteRequests      QuoteRequest[]  @relation("QuoteCustomer")
-  assignedQuotes     QuoteRequest[]  @relation("QuoteAssignee")
+  bookings           Booking[]         @relation("BookingCustomer")
+  assignedBookings   Booking[]         @relation("BookingAssignee")
+  quoteRequests      QuoteRequest[]    @relation("QuoteCustomer")
+  assignedQuotes     QuoteRequest[]    @relation("QuoteAssignee")
   quoteContact       QuoteContact?
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  leads              Lead[]            @relation("LeadCustomer")
+  assignedLeads      Lead[]            @relation("LeadAssignee")
+  messagesSent       Message[]         @relation("MessageSender")
+  agentRuns          AgentRun[]        @relation("AgentRunUser")
+  approvalsDecided   ApprovalRequest[] @relation("ApprovalDecider")
+  notifications      Notification[]    @relation("NotificationUser")
+  followUps          FollowUp[]        @relation("FollowUpAssignee")
+  complaints         Complaint[]       @relation("ComplaintAssignee")
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 }
 
 model Role {
@@ -806,6 +815,7 @@ model QuoteRequest {
   history       QuoteEvent[]
   orders        Order[]
   bookings      Booking[]
+  lead          Lead?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -1162,6 +1172,7 @@ model QuoteContact {
   note          String           @default("")
   isActive      Boolean          @default(true)
   quotations    SalesQuotation[]
+  leads         Lead[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
@@ -1315,4 +1326,281 @@ model SalesQuotationTemplate {
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+//  AI Business Centre (maharaja-carpet-ai only)
+//  Added by migration 20261218100000_ai_business_centre. Only adds tables; changes nothing that was there.
+//  People are not copied: a lead points to an existing shop account (User), quotation customer (QuoteContact),
+//  quote request or booking where one exists.
+// ─────────────────────────────────────────────────────────────
+
+/// One row, written by this copy's first AI migration. Its absence tells this copy it is not looking at its own database.
+model PlatformInstance {
+  id        Int      @id @default(1)
+  name      String
+  createdAt DateTime @default(now())
+}
+
+/// A possible customer and where they are in the sales pipeline.
+model Lead {
+  id             Int            @id @default(autoincrement())
+  name           String
+  /// Digits only with country code, e.g. 919876543210 ("" when unknown)
+  phone          String         @default("")
+  email          String         @default("")
+  /// website_quote | website_booking | whatsapp | phone | walk_in | referral | manual
+  source         String         @default("manual")
+  /// new | contacted | qualified | quoted | won | lost
+  status         String         @default("new")
+  /// 0–100, from the lead qualification agent or set by staff
+  score          Int?
+  /// What they are interested in, in a few words
+  interest       String         @default("")
+  /// en | hi | bn
+  language       String         @default("en")
+  city           String         @default("")
+  /// Budget as the customer said it, not a number we promise
+  budget         String         @default("")
+  notes          String         @default("")
+  lostReason     String         @default("")
+  userId         Int?
+  user           User?          @relation("LeadCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  quoteContactId Int?
+  quoteContact   QuoteContact?  @relation(fields: [quoteContactId], references: [id], onDelete: SetNull)
+  quoteRequestId Int?           @unique
+  quoteRequest   QuoteRequest?  @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
+  bookingId      Int?           @unique
+  booking        Booking?       @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  assignedToId   Int?
+  assignedTo     User?          @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  /// Set by the AI when it qualified the lead: its short reasoning
+  aiSummary      String         @default("")
+  lastContactAt  DateTime?
+  conversations  Conversation[]
+  followUps      FollowUp[]
+  complaints     Complaint[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone])
+  @@index([email])
+  @@index([assignedToId])
+}
+
+/// A chat with a customer on one channel (WhatsApp, or the test chat in admin).
+model Conversation {
+  id             Int       @id @default(autoincrement())
+  /// whatsapp | test
+  channel        String
+  /// WhatsApp: the customer's number (digits). Test chat: a random id.
+  externalId     String
+  customerName   String    @default("")
+  leadId         Int?
+  lead           Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  /// en | hi | bn
+  language       String    @default("en")
+  /// ai = the assistant may answer | human = staff answer, the assistant stays quiet | closed
+  mode           String    @default("ai")
+  handoverReason String    @default("")
+  /// Last message from the customer. WhatsApp only allows free text within 24 hours of it.
+  lastInboundAt  DateTime?
+  lastMessageAt  DateTime  @default(now())
+  unread         Int       @default(0)
+  messages       Message[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([channel, externalId])
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// in = from the customer | out = to the customer | note = staff-only note
+  direction      String
+  body           String
+  /// received | draft | awaiting_approval | sent | failed | rejected
+  status         String
+  /// The WhatsApp message id, so a message delivered twice is stored once
+  externalId     String?      @unique
+  aiGenerated    Boolean      @default(false)
+  sentById       Int?
+  sentBy         User?        @relation("MessageSender", fields: [sentById], references: [id], onDelete: SetNull)
+  error          String       @default("")
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+/// Every time an AI agent ran: what for, which model, cost in tokens, and the outcome. Nothing here is secret.
+model AgentRun {
+  id           Int      @id @default(autoincrement())
+  agent        String
+  /// whatsapp | admin | automation | test
+  trigger      String
+  /// ok | error | disabled
+  status       String
+  model        String   @default("")
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  /// Names of the data tools the agent used, comma-separated
+  toolsUsed    String   @default("")
+  /// First 2,000 characters of the question and the answer
+  input        String   @default("")
+  output       String   @default("")
+  error        String   @default("")
+  durationMs   Int      @default(0)
+  userId       Int?
+  user         User?    @relation("AgentRunUser", fields: [userId], references: [id], onDelete: SetNull)
+  relatedType  String   @default("")
+  relatedId    String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([agent, createdAt])
+}
+
+/// Something the AI (or a staff member) wants to do that needs the owner's yes first.
+model ApprovalRequest {
+  id           Int       @id @default(autoincrement())
+  /// customer_message | quotation_final | price_change | discount | refund | payment | booking_confirm | bulk_campaign | marketing_post
+  kind         String
+  title        String
+  summary      String    @default("")
+  /// What will be done on approval, as JSON (checked again when it is carried out)
+  payload      String    @default("{}")
+  /// pending | approved | rejected | done | failed | expired
+  status       String    @default("pending")
+  /// e.g. "agent:customer_support" or "staff:12"
+  requestedBy  String
+  decidedById  Int?
+  decidedBy    User?     @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  decisionNote String    @default("")
+  /// What happened when it was carried out
+  result       String    @default("")
+  relatedType  String    @default("")
+  relatedId    String    @default("")
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([relatedType, relatedId])
+}
+
+/// Work for the automation engine: reminders, follow-ups, digests. Run by /api/cron/automation.
+model AutomationJob {
+  id        Int       @id @default(autoincrement())
+  kind      String
+  payload   String    @default("{}")
+  runAt     DateTime
+  /// pending | running | done | failed | cancelled
+  status    String    @default("pending")
+  attempts  Int       @default(0)
+  lastError String    @default("")
+  result    String    @default("")
+  /// The same job is never planned twice
+  dedupeKey String?   @unique
+  startedAt DateTime?
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, runAt])
+}
+
+/// A message in a staff member's notification centre.
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation("NotificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// approval | lead | message | follow_up | complaint | system
+  kind      String
+  title     String
+  body      String    @default("")
+  href      String    @default("")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// A planned next contact with a lead.
+model FollowUp {
+  id           Int       @id @default(autoincrement())
+  leadId       Int
+  lead         Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  dueAt        DateTime
+  /// whatsapp | call | email | visit
+  channel      String    @default("call")
+  note         String    @default("")
+  /// A message the AI drafted for this follow-up (sent only after approval)
+  draft        String    @default("")
+  /// open | done | skipped
+  status       String    @default("open")
+  outcome      String    @default("")
+  createdBy    String    @default("")
+  assignedToId Int?
+  assignedTo   User?     @relation("FollowUpAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  doneAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, dueAt])
+}
+
+model Complaint {
+  id           Int       @id @default(autoincrement())
+  /// CMP-100001
+  number       String    @unique
+  customerName String
+  phone        String    @default("")
+  email        String    @default("")
+  leadId       Int?
+  lead         Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  /// Order, booking or quotation number it is about, if any
+  reference    String    @default("")
+  /// whatsapp | phone | email | website | in_person
+  channel      String    @default("phone")
+  subject      String
+  description  String    @default("")
+  /// low | normal | high | urgent
+  severity     String    @default("normal")
+  /// open | in_progress | resolved | closed
+  status       String    @default("open")
+  resolution   String    @default("")
+  assignedToId Int?
+  assignedTo   User?     @relation("ComplaintAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// One row (id = 1): switches for the assistant and the automations. Keys and passwords are never stored here.
+model AutomationSetting {
+  id                Int      @id @default(1)
+  /// Master switch: when off, no agent runs anywhere
+  aiEnabled         Boolean  @default(false)
+  /// The WhatsApp assistant may send its answers without a person checking them (only answers whose facts and prices
+  /// all come from the shop's own data; everything else waits for approval)
+  whatsappAutoReply Boolean  @default(false)
+  /// Reply in the customer's language (English, Hindi, Bengali)
+  multilingual      Boolean  @default(true)
+  /// Create a lead for every new enquiry from the website forms and WhatsApp
+  autoCreateLeads   Boolean  @default(true)
+  /// Remind the customer the day before a confirmed booking (via WhatsApp, after approval of the template)
+  bookingReminders  Boolean  @default(false)
+  /// Days without contact after which an open lead gets a follow-up planned
+  followUpAfterDays Int      @default(2)
+  /// Words that hand a chat to a person at once, comma-separated
+  handoverKeywords  String   @default("complaint,refund,manager,human,person,agent,cancel,legal,police")
+  /// Approved WhatsApp template name for messages outside the 24-hour window (empty = none)
+  followUpTemplate  String   @default("")
+  updatedAt         DateTime @updatedAt
 }

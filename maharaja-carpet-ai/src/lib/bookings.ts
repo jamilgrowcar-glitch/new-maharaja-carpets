@@ -1,4 +1,5 @@
 import "server-only";
+import { captureEnquiry } from "@/lib/ai/leads";
 import { randomBytes } from "node:crypto";
 import { sameToken } from "@/lib/signatures";
 import { db } from "@/lib/db";
@@ -154,6 +155,8 @@ export async function createBooking(input: NewBooking, now = new Date()) {
     }
   }
 
+  // AI copy: every website booking also lands in the CRM as a lead (never stops the booking if it fails).
+  await captureEnquiry({ name: booking.customerName, phone: booking.phone, email: booking.email, source: "website_booking", interest: booking.serviceName, city: booking.addrCity, bookingId: booking.id, userId: booking.userId });
   await tellCustomer(
     booking,
     `booking ${booking.number} received`,

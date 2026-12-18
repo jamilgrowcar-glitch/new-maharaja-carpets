@@ -18,6 +18,7 @@ import readline from "node:readline/promises";
 import { gunzipSync, gzipSync } from "node:zlib";
 import bcrypt from "bcryptjs";
 import dotenv from "dotenv";
+import { checkOwnDatabase } from "./db-guard.mjs";
 
 const pg = createRequire(createRequire(import.meta.url).resolve("@prisma/adapter-pg"))("pg");
 
@@ -260,6 +261,8 @@ async function setup() {
   say("1 of 5  Making the tables in Supabase...");
   const c = await connect();
   try {
+    const mine = await checkOwnDatabase(c);
+    if (!mine.ok) stop(mine.why);
     const m = spawnSync(process.execPath, [path.join("node_modules", "prisma", "build", "index.js"), "migrate", "deploy"], { encoding: "utf8", env: { ...process.env, DATABASE_URL: address().toString() } });
     if (m.status !== 0) stop(`The tables could not be made.\n${`${m.stdout}\n${m.stderr}`.replaceAll(address().password, "*****").trim().slice(-800)}`);
     const s = await shape(c);
@@ -306,6 +309,8 @@ async function setup() {
 async function password() {
   const c = await connect();
   try {
+    const mine = await checkOwnDatabase(c);
+    if (!mine.ok) stop(mine.why);
     const { email, hash } = await emailAndPassword();
     await c.query("begin");
     const r = await c.query(`update "User" set "passwordHash" = $2, "mustChangePassword" = false, "updatedAt" = now() at time zone 'utc' where "email" = $1 and "kind" = 'staff' returning "id"`, [email, hash]);
@@ -357,6 +362,8 @@ async function restore() {
   if (process.env.YES_REPLACE !== "1" && (await ask('Type REPLACE to go on, or press Enter to stop: ')) !== "REPLACE") stop("Nothing was changed.");
   const c = await connect();
   try {
+    const mine = await checkOwnDatabase(c);
+    if (!mine.ok) stop(mine.why);
     const s = await shape(c);
     const missing = Object.keys(data).filter((t) => !s.cols[t]);
     if (missing.length) stop(`Table(s) missing online: ${missing.join(", ")}. Nothing was changed.`);

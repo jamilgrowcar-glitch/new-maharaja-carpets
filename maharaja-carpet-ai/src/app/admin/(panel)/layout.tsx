@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { Bell, LogOut } from "lucide-react";
 import { requireStaff, can } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/settings";
 import { logoutAction } from "@/actions/admin-auth";
 import { AdminMenuButton, AdminSidebarNav } from "@/components/admin/AdminNav";
 import type { Permission } from "@/lib/permissions";
+import { unreadCount } from "@/lib/ai/notify";
 
 export const metadata: Metadata = { title: { default: "Admin", template: "%s | Admin" }, robots: { index: false, follow: false } };
 
@@ -13,6 +14,19 @@ type NavItem = { href: string; label: string; permission: Permission | Permissio
 
 const nav: NavItem[] = [
   { href: "/admin", label: "Dashboard", permission: "dashboard.view" },
+  {
+    href: "/admin/ai", label: "AI Business Centre", permission: ["ai.dashboard", "leads.view", "inbox.view", "ai.assistant", "complaints.edit", "approvals.decide", "automation.manage"],
+    pages: [
+      { href: "/admin/ai", label: "Owner dashboard", permission: "ai.dashboard" },
+      { href: "/admin/ai/approvals", label: "Approvals", permission: "ai.dashboard" },
+      { href: "/admin/ai/leads", label: "Leads (CRM)", permission: "leads.view" },
+      { href: "/admin/ai/follow-ups", label: "Follow-ups", permission: "leads.view" },
+      { href: "/admin/ai/inbox", label: "Chats", permission: "inbox.view" },
+      { href: "/admin/ai/assistant", label: "AI assistants", permission: "ai.assistant" },
+      { href: "/admin/ai/complaints", label: "Complaints", permission: "complaints.edit" },
+      { href: "/admin/ai/automation", label: "Automation settings", permission: "automation.manage" },
+    ],
+  },
   { href: "/admin/orders", label: "Orders", permission: "orders.view" },
   { href: "/admin/bookings", label: "Bookings", permission: ["bookings.view", "bookings.assigned"] },
   {
@@ -51,7 +65,13 @@ const nav: NavItem[] = [
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // The page itself enforces the password-change gate; the frame only needs a signed-in staff member.
   const staff = await requireStaff(undefined, { allowPasswordChange: true });
-  const settings = await getSiteSettings();
+  const [settings, unread] = await Promise.all([getSiteSettings(), staff.mustChangePassword ? 0 : unreadCount(staff.id)]);
+  const bell = (
+    <Link href="/admin/ai/notifications" className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-md text-gold-soft hover:bg-forest" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}>
+      <Bell className="size-5" aria-hidden="true" />
+      {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-5 rounded-pill bg-gold px-1 text-center text-xs font-semibold leading-5 text-on-gold">{unread > 99 ? "99+" : unread}</span>}
+    </Link>
+  );
   // With a temporary password nothing else opens yet, so the menu stays empty.
   const links = staff.mustChangePassword ? [] : nav.filter((n) => [n.permission].flat().some((p) => can(staff, p))).map(({ href, label, pages }) => ({ href, label, pages: pages?.filter((p) => can(staff, p.permission)).map((p) => ({ href: p.href, label: p.label })) }));
 
@@ -64,6 +84,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <span className="block truncate font-display text-xl font-semibold text-ivory">{settings.brandName}</span>
             <span className="block text-xs text-ivory/70">Admin dashboard</span>
           </Link>
+          <div className="flex items-center gap-2">
+          {!staff.mustChangePassword && bell}
           <AdminMenuButton links={links}>
             <div className="mt-3 flex items-center justify-between gap-4 border-t border-ivory/15 px-3 pt-3 text-sm">
               <span className="min-w-0 truncate text-ivory/70">{staff.email}</span>
@@ -72,12 +94,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               </form>
             </div>
           </AdminMenuButton>
+          </div>
         </div>
       </header>
       <aside className="hidden bg-forest-deep text-ivory lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col">
-        <div className="px-5 pb-3 pt-4">
-          <Link href="/admin" className="font-display text-2xl font-semibold text-ivory">{settings.brandName}</Link>
-          <p className="text-xs text-ivory/70">Admin dashboard</p>
+        <div className="flex items-start justify-between gap-2 px-5 pb-3 pt-4">
+          <div className="min-w-0">
+            <Link href="/admin" className="font-display text-2xl font-semibold text-ivory">{settings.brandName}</Link>
+            <p className="text-xs text-ivory/70">Admin dashboard</p>
+          </div>
+          {!staff.mustChangePassword && bell}
         </div>
         <AdminSidebarNav links={links} />
         <div className="flex items-center justify-between gap-3 border-t border-ivory/10 px-5 py-3">

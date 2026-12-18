@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3, Boxes, CalendarDays, ChevronDown, CreditCard, ExternalLink, FileSignature, FileText, FolderTree, LayoutDashboard, Megaphone, Menu, MessageSquareQuote, Package, Palette,
-  ScrollText, Search, Settings, ShoppingBag, Tag, TicketPercent, UserCog, UserRound, Users, Wrench, X,
+  ScrollText, Search, Settings, ShoppingBag, Sparkles, Tag, TicketPercent, UserCog, UserRound, Users, Wrench, X,
 } from "lucide-react";
 
 const ICONS: Record<string, typeof Package> = {
@@ -13,6 +13,7 @@ const ICONS: Record<string, typeof Package> = {
   "/admin/payments": CreditCard, "/admin/customers": Users, "/admin/products": Package, "/admin/inventory": Boxes,
   "/admin/categories": FolderTree, "/admin/brands": Tag, "/admin/coupons": TicketPercent, "/admin/campaigns": Megaphone, "/admin/services": Wrench, "/admin/design": Palette, "/admin/content": FileText, "/admin/seo": Search,
   "/admin/reports": BarChart3, "/admin/staff": UserCog, "/admin/settings": Settings, "/admin/activity": ScrollText, "/admin/account": UserRound,
+  "/admin/ai": Sparkles, "/admin/quotation": FileSignature,
 };
 
 /** A link, or a section with its own pages ("Quotation Management"). */
@@ -37,6 +38,7 @@ function Section({ link, itemClass, wide }: { link: AdminLink; itemClass: string
   }
   const current = inside ? currentPage(path, link.pages!, link.href) : "";
   const id = `nav-${wide ? "m" : "s"}-${link.href.split("/").pop()}`;
+  const SectionIcon = ICONS[link.href] ?? FileSignature;
   return (
     <li className={wide ? "col-span-full" : undefined}>
       <button
@@ -46,7 +48,7 @@ function Section({ link, itemClass, wide }: { link: AdminLink; itemClass: string
         onClick={() => setOpen(!open)}
         className={`flex w-full items-center gap-3 rounded-md px-3 text-left text-[0.92rem] ${itemClass} ${inside ? "font-semibold text-ivory" : "text-ivory/85"} hover:bg-forest hover:text-ivory`}
       >
-        <FileSignature className="size-4 shrink-0 text-gold-soft" aria-hidden="true" /> <span className="min-w-0 flex-1">{link.label}</span>
+        <SectionIcon className="size-4 shrink-0 text-gold-soft" aria-hidden="true" /> <span className="min-w-0 flex-1">{link.label}</span>
         <ChevronDown className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       <ul id={id} hidden={!open} className={wide ? "mb-2 mt-1 grid grid-cols-2 gap-1 border-l border-gold-soft/40 pl-2 sm:grid-cols-3" : "mb-1 ml-5 border-l border-gold-soft/40 pl-2"}>

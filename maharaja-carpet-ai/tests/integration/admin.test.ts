@@ -39,7 +39,7 @@ async function signIn(role: string, password = role === "Super Admin" ? START : 
 const denied = "/admin?denied=1";
 const staffId = async (role: string) => (await db.user.findUniqueOrThrow({ where: { email: mail(role) } })).id;
 
-const ids = {} as Record<"category" | "product" | "customer" | "slot" | "paidOrder" | "booking" | "quote" | "serviceCategory" | "service" | "project" | "quoteContact" | "salesQuotation", number>;
+const ids = {} as Record<"category" | "product" | "customer" | "slot" | "paidOrder" | "booking" | "quote" | "serviceCategory" | "service" | "project" | "quoteContact" | "salesQuotation" | "lead" | "conversation", number>;
 
 async function makeOrder(n: string, over: object = {}) {
   const o = await db.order.create({
@@ -66,6 +66,8 @@ beforeAll(async () => {
   ids.customer = (await db.user.create({ data: { name: "Test Buyer", email: "buyer@test.invalid", phone: "9876543210", passwordHash: await hashPassword(START), kind: "customer" } })).id;
   ids.quoteContact = (await db.quoteContact.create({ data: { name: "Test Customer", billState: "West Bengal" } })).id;
   ids.salesQuotation = (await db.salesQuotation.create({ data: { number: "T/1", baseNumber: "T/1", date: "2026-12-01", validUntil: "2026-12-16", customerName: "Test Customer", contactId: ids.quoteContact, billState: "West Bengal", sellerState: "West Bengal", items: { create: { name: "Carpet", quantity: 1 } } } })).id;
+  ids.lead = (await db.lead.create({ data: { name: "Lead Person", phone: "919800000001", source: "phone" } })).id;
+  ids.conversation = (await db.conversation.create({ data: { channel: "test", externalId: "admin-test", customerName: "Chat Person", leadId: ids.lead, messages: { create: { direction: "in", body: "Hello", status: "received" } } } })).id;
   ids.slot = (await db.bookingSlot.create({ data: { label: "9 am – 12 pm", startMinutes: 540, endMinutes: 720, capacity: 2 } })).id;
 });
 afterAll(async () => {
@@ -602,6 +604,17 @@ const screens: [string, Permission[] | undefined, () => Record<string, string>][
   ["/staff/roles", ["users.manage"], none],
   ["/staff/roles/[id]", ["users.manage"], () => ({ id: String(roleId.get("Technician")) })],
   ["/staff/[id]", ["users.manage"], () => ({ id: "1" })],
+  ["/ai", ["ai.dashboard"], none],
+  ["/ai/approvals", ["approvals.decide", "ai.dashboard"], none],
+  ["/ai/leads", ["leads.view"], none],
+  ["/ai/leads/[id]", ["leads.view"], () => ({ id: String(ids.lead) })],
+  ["/ai/follow-ups", ["leads.view"], none],
+  ["/ai/inbox", ["inbox.view"], none],
+  ["/ai/inbox/[id]", ["inbox.view"], () => ({ id: String(ids.conversation) })],
+  ["/ai/assistant", ["ai.assistant"], none],
+  ["/ai/complaints", ["complaints.edit"], none],
+  ["/ai/automation", ["automation.manage"], none],
+  ["/ai/notifications", undefined, none],
 ];
 
 describe("every admin screen", () => {

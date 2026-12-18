@@ -1,0 +1,52 @@
+import { after } from "next/server";
+import { timingSafeEqual } from "node:crypto";
+import { inboundMessages, signatureValid } from "@/lib/ai/whatsapp-cloud";
+import { answer, receiveMessage } from "@/lib/ai/inbox";
+
+/**
+ * WhatsApp Business Cloud API webhook. In Meta's app dashboard > WhatsApp > Configuration:
+ *   Callback URL:  https://YOUR-AI-SITE/api/webhooks/whatsapp
+ *   Verify token:  the value of WHATSAPP_VERIFY_TOKEN
+ *   Subscribe to:  messages
+ * Every call must be signed with the app secret (WHATSAPP_APP_SECRET); unsigned calls are refused.
+ * Messages are stored before Meta gets its answer; the assistant replies just afterwards (and automation picks up
+ * any chat that was missed).
+ */
+
+export const maxDuration = 60;
+
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+/** Meta's one-time check when the webhook is saved. */
+export async function GET(req: Request) {
+  const u = new URL(req.url);
+  const token = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
+  if (!token) return new Response("Not set up", { status: 503 });
+  if (u.searchParams.get("hub.mode") === "subscribe" && same(u.searchParams.get("hub.verify_token") ?? "", token)) {
+    return new Response(u.searchParams.get("hub.challenge") ?? "", { status: 200, headers: { "Content-Type": "text/plain" } });
+  }
+  return new Response("Forbidden", { status: 403 });
+}
+
+export async function POST(req: Request) {
+  if (!process.env.WHATSAPP_APP_SECRET?.trim()) return new Response("Not set up", { status: 503 });
+  const raw = await req.text();
+  if (raw.length > 512_000) return new Response("Too large", { status: 413 });
+  if (!signatureValid(raw, req.headers.get("x-hub-signature-256"))) return new Response("Invalid signature", { status: 401 });
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return new Response("Bad JSON", { status: 400 });
+  }
+  const toAnswer = new Set<number>();
+  for (const m of inboundMessages(payload)) {
+    const r = await receiveMessage({ channel: "whatsapp", from: m.from, name: m.name, text: m.text, externalId: m.id, at: m.timestamp });
+    if (!r.duplicate && r.outcome === "to_answer") toAnswer.add(r.conversationId);
+  }
+  after(async () => {
+    for (const id of toAnswer) await answer(id).catch((e) => console.error("WhatsApp answer failed:", e));
+  });
+  // Status updates (delivered, read) are acknowledged and not stored.
+  return new Response("OK", { status: 200 });
+}

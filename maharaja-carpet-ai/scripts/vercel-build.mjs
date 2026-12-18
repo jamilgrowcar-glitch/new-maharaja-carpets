@@ -15,5 +15,7 @@ const run = (...args) => {
   const r = spawnSync(process.execPath, args, { stdio: "inherit" });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
+// The AI copy never touches a database that is not its own (scripts/db-guard.mjs). Checked on every build.
+run(path.join("scripts", "db-guard.mjs"));
 if (process.env.VERCEL_ENV === "production") run(path.join("node_modules", "prisma", "build", "index.js"), "migrate", "deploy");
 run(path.join("node_modules", "next", "dist", "bin", "next"), "build");

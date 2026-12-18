@@ -1,8 +1,8 @@
 {
-  "name": "maharaja-platform",
+  "name": "maharaja-carpet-ai",
   "version": "0.1.0",
   "private": true,
-  "description": "E-commerce, service booking and quotation platform for furniture, cleaning, flooring and interiors (India).",
+  "description": "AI business copy of the Maharaja Carpet website: shop, bookings and quotations plus CRM, approvals, WhatsApp and AI assistants.",
   "engines": {
     "node": "26.x"
   },
@@ -28,6 +28,7 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "7.10.1",
     "bcryptjs": "^3.0.3",

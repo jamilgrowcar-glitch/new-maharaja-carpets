@@ -1,4 +1,5 @@
 import "server-only";
+import { captureEnquiry } from "@/lib/ai/leads";
 import { randomBytes } from "node:crypto";
 import { sameToken } from "@/lib/signatures";
 import { db } from "@/lib/db";
@@ -118,6 +119,8 @@ export async function createQuoteRequest(input: NewQuoteRequest) {
     }
   }
 
+  // AI copy: every website enquiry also lands in the CRM as a lead (never stops the request if it fails).
+  await captureEnquiry({ name: r.customerName, phone: r.phone, email: r.email, source: "website_quote", interest: PROJECT_TYPES[r.projectType].label, city: r.siteCity, budget: r.budget, quoteRequestId: r.id, userId: r.userId });
   await tellCustomer(r, `quotation request ${r.number} received`, `Thank you for your request for ${PROJECT_TYPES[r.projectType].label.toLowerCase()}. We will review it${r.siteVisit ? " and call you to arrange a site visit" : ""}, then send you a quotation.`);
   await tellStore(`New quotation request ${r.number}: ${PROJECT_TYPES[r.projectType].label}`, `${r.customerName}${r.companyName ? ` (${r.companyName})` : ""}, ${r.phone}\n${r.siteCity}\n\n${siteUrl(`/admin/quotes/${r.id}`)}`);
   return r;
