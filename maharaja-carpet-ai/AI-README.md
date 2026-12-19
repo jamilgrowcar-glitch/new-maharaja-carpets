@@ -69,11 +69,25 @@ This system does not move money or post on social media by itself. That is on pu
   `N8N_WEBHOOK_URL`: every event is sent there, signed.
 - **Daily, not hourly.** Vercel's free (Hobby) plan allows only daily cron jobs.
 
+## Two-step sign-in
+
+Every staff member can turn it on under **My account > Two-step sign-in**: scan the QR code with Google
+Authenticator, Microsoft Authenticator or a similar app, type the 6-digit code, and save the 8 recovery codes shown
+once. After that, signing in asks for the password and then a code from the phone. A recovery code works once, for
+when the phone is lost.
+
+- An admin with "manage staff" can turn it off for another staff member (Staff > the person), but never for the
+  owner, and never for themselves.
+- The owner who loses both phone and recovery codes: `npm run online:password` resets the password and turns
+  two-step off.
+- Wrong codes count as failed sign-ins: 5 in a row lock the account for a while, as with passwords.
+
+**Owner: turn it on for your own account.** The owner account can approve refunds, prices and campaigns; a stolen
+password alone should not be enough.
+
 ## Not done (deliberately, or not possible yet)
 
 - **Dark mode.** It would mean restyling all 58 existing admin screens, a big change for little business value.
-- **MFA (two-step sign-in).** Not built yet. Strong passwords, lock-outs and sign-in rate limits from the original
-  site still apply.
 - **A chat bubble on the public website.** Not built: every visitor could run up the AI bill, and spam is likely.
   WhatsApp is where your customers already are.
 - **Automatic social posting, automatic refunds or payments.** These need the owner by your own rule, and they need

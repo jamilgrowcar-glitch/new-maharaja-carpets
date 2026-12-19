@@ -51,6 +51,9 @@ For the first weeks, use the copy as staging. Give its address only to staff, an
 
 Try it with **Automation settings > Try it as a customer** before WhatsApp is connected.
 
+Turn on **two-step sign-in** for the owner account (My account > Two-step sign-in) and for every admin, and keep the
+recovery codes somewhere safe, away from the phone.
+
 ### 6. WhatsApp (when Meta has approved you)
 In Meta for Developers > your app > WhatsApp > Configuration:
 
@@ -67,6 +70,8 @@ Send a test message from your own phone. It should appear in **Chats**.
 | A new version of the copy misbehaves | Vercel > the copy's project > Deployments > the previous one > **Instant Rollback** |
 | The AI says wrong things | Automation settings: switch **AI assistants on** off. Nothing AI runs after that; leads, complaints and approvals keep working |
 | Remove the AI tables completely | Make a backup (`npm run online:backup`), then run `prisma/rollback/20261218100000_ai_business_centre.down.sql` in the Supabase SQL editor of the **copy's** project, and delete that migration's row from `_prisma_migrations`. Shop data is untouched |
+| Owner locked out (lost phone and recovery codes) | `npm run online:password` with the copy's `.env.online`: it sets a new password and turns two-step sign-in off |
+| Remove two-step sign-in | Run `prisma/rollback/20261218120000_staff_two_step.down.sql` in the **copy's** Supabase SQL editor and delete that migration's row from `_prisma_migrations` |
 | Data went wrong | `npm run online:restore -- backups/online-...` puts a backup back (it asks first) |
 
 The live website is not affected by any of this.

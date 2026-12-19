@@ -1,6 +1,6 @@
 # AI Business Centre: test report
 
-Date: 18 December 2026. Everything below was run on the copy (`maharaja-carpet-ai/`) with its own local
+Date: 19 December 2026 (first run 18 December; re-run after two-step sign-in and the webhook fix). Everything below was run on the copy (`maharaja-carpet-ai/`) with its own local
 database, never the live one.
 
 ## Results
@@ -8,10 +8,13 @@ database, never the live one.
 | Check | Result |
 |---|---|
 | Type check (`npx tsc --noEmit`) | Passed |
-| All automated tests (`npx vitest run`) | **313 of 313 passed**: the 272 tests of the original website plus 41 new ones |
+| All automated tests (`npx vitest run`) | **332 of 332 passed** (21 files): the 272 tests of the original website plus 60 new ones |
 | Production build (`next build`) | Passed |
 | Browser check (`scripts/smoke-check.mjs`): every page opened in Chromium, looking for errors, console errors and sideways scrolling on a phone | **No problems**: 250 public pages on desktop, 60 on a phone, and 74 admin page visits (every menu page including the 8 AI screens, on desktop and phone) |
 | Database migration on a copy of the local database | Applied; the undo script also tested (tables removed, role permissions restored, products intact) |
+| Two-step sign-in migration | Applied, undone with its undo script, applied again |
+| Two-step sign-in in a real browser | Set up by QR code, 8 recovery codes shown, sign-out, code asked after the password, wrong code refused, right code signs in, turned off with a recovery code. No browser errors |
+| WhatsApp webhook on the running server | Signed message sent in chunks: accepted (200). 700 KB sent in chunks: refused as too large (413). Wrong signature: refused (401). Razorpay webhook in chunks: still refused by the site filter, as before |
 | The original website after all this | Unchanged apart from one line in its `tsconfig.json`, which keeps the copy out of its build. Its type check passes. |
 
 ## What the new tests prove
@@ -67,6 +70,25 @@ Each test runs against a real, temporary PostgreSQL database with every migratio
 - Unsigned or wrongly signed calls are refused and nothing is stored.
 - Signed calls are stored, then answered.
 
+**WhatsApp webhook sent in pieces (chunked)**
+- A 600 KB body sent in chunks is refused as too large, before anything is read in full.
+- A small signed message sent in chunks, in Bengali, is accepted and stored.
+- The site filter lets chunked requests through to this one address only (checked against the real filter rules).
+
+**Two-step sign-in**
+- The code generator matches the official RFC 6238 test values.
+- It is off until set up; set-up needs a correct code from the app and then shows 8 recovery codes.
+- After the right password, a code is asked for; the one-time pass cannot be used twice, and expires after 5 minutes.
+- The same code cannot be used twice (replay).
+- A wrong password behaves exactly as before.
+- Each recovery code works once; the activity log records its use and how many are left. Typing 0 for O and 1 for I
+  is accepted.
+- 5 wrong codes lock sign-in, like 5 wrong passwords.
+- New recovery codes need a code from the app; a recovery code typed there is refused and not used up.
+- An admin can turn it off for a staff member who lost their phone, but not for the owner and not for themselves;
+  Sales Staff cannot.
+- The owner can turn it off with a recovery code.
+
 **Buttons (server actions)**
 - Only the owner can approve, and only once; the decision is logged.
 - Only the owner can change the automation switches.
@@ -94,9 +116,19 @@ These are **not** proven to work yet. Do not treat them as working until they ha
 3. **n8n.** No n8n server was set up (by choice; see `AI-README.md`). Only the signed event sending was tested, and
    only against a stand-in.
 4. **Vercel Cron on a real deployment.** It was tested by calling the address directly.
-5. **Large Meta webhooks sent in pieces.** The original website's security filter (`src/proxy.ts`) refuses requests
-   sent in chunks on most paths. Meta normally sends ordinary requests, but this must be checked on the first real
-   webhook. The same applies to the existing Razorpay webhook.
+5. **Two-step sign-in with your own phone.** It was tested with codes made by the same standard as Google
+   Authenticator and Microsoft Authenticator, and in a browser, but not with a phone app scanning the QR code.
+   Try it on staging first, and save the recovery codes before you sign out.
+
+**Fixed since the first report:** large WhatsApp webhooks sent in chunks. The site filter refused them; the
+WhatsApp address now accepts them and stops reading at 512 KB. The existing Razorpay webhook still refuses chunked
+requests, as on the live site; check it on the first real Razorpay payment.
+
+## Known warning
+
+`npm audit` reports 3 high-severity warnings in the `effect` package, which the Prisma command-line tool uses. The
+live site has the same warnings. It runs only while building, never for visitors. Fixing it needs a Prisma upgrade,
+which should be done on the live site and the copy together; that is your decision.
 
 ## How to repeat
 

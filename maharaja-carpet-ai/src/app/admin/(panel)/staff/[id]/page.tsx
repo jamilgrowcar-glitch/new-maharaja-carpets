@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { roleOptionsFor } from "@/lib/staff-roles";
 import { dateTimeIN } from "@/components/orders/OrderBits";
 import { StaffActiveForm, StaffEditForm, StaffPasswordForm, StaffSignOutForm } from "@/components/admin/StaffForms";
+import { ActionForm } from "@/components/ai/ActionForm";
+import { resetStaffMfaAction } from "@/actions/admin-staff";
 
 export const metadata: Metadata = { title: "Staff member" };
 
@@ -17,7 +19,7 @@ export default async function StaffMemberPage({ params, searchParams }: Props) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const u = await db.user.findFirst({
     where: { id: Number(id) || 0, kind: "staff" },
-    include: { roles: { include: { role: true } }, sessions: { where: { expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } } },
+    include: { roles: { include: { role: true } }, sessions: { where: { expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } }, mfa: { select: { enabledAt: true } } },
   });
   if (!u) notFound();
   const [roles, activity] = await Promise.all([
@@ -87,6 +89,18 @@ export default async function StaffMemberPage({ params, searchParams }: Props) {
                 <h2 id="p-title" className="font-sans text-base font-semibold text-forest-deep">Password</h2>
                 <p className="mt-1 text-xs text-stone">If they forgot it, set a temporary one. They are signed out and must change it at next sign-in.</p>
                 <div className="mt-3"><StaffPasswordForm userId={u.id} /></div>
+              </section>
+              <section className="panel p-6" aria-labelledby="m-title">
+                <h2 id="m-title" className="font-sans text-base font-semibold text-forest-deep">Two-step sign-in</h2>
+                {u.mfa?.enabledAt ? (
+                  <>
+                    <p className="mt-1 text-xs text-stone">On since {dateTimeIN(u.mfa.enabledAt)}. If they lost their phone and their recovery codes, turn it off; they set it up again after signing in.</p>
+                    <ActionForm action={resetStaffMfaAction} className="mt-3 space-y-3" confirm={{ reset: "Turn off two-step sign-in for this person and sign them out?" }}>
+                      <input type="hidden" name="userId" value={u.id} />
+                      <button type="submit" name="intent" value="reset" className="btn btn-outline btn-sm">Turn it off</button>
+                    </ActionForm>
+                  </>
+                ) : <p className="mt-1 text-xs text-stone">Off. They can turn it on in My account.</p>}
               </section>
               <section className="panel p-6" aria-labelledby="x-title">
                 <h2 id="x-title" className="font-sans text-base font-semibold text-forest-deep">Access</h2>

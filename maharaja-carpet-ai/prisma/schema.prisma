@@ -456,6 +456,7 @@ model User {
   agentRuns          AgentRun[]        @relation("AgentRunUser")
   approvalsDecided   ApprovalRequest[] @relation("ApprovalDecider")
   notifications      Notification[]    @relation("NotificationUser")
+  mfa                StaffMfa?
   followUps          FollowUp[]        @relation("FollowUpAssignee")
   complaints         Complaint[]       @relation("ComplaintAssignee")
   createdAt          DateTime          @default(now())
@@ -1603,4 +1604,23 @@ model AutomationSetting {
   /// Approved WhatsApp template name for messages outside the 24-hour window (empty = none)
   followUpTemplate  String   @default("")
   updatedAt         DateTime @updatedAt
+}
+
+/// Two-step sign-in for a staff member (AI copy). Kept in its own table so the existing User table is unchanged.
+model StaffMfa {
+  userId        Int       @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Base32 key shared with the authenticator app
+  secret        String
+  /// null while being set up; the key is only used for sign-in once a code from the app was accepted
+  enabledAt     DateTime?
+  /// Last accepted 30-second step, so a code can't be used twice
+  lastStep      Int       @default(0)
+  /// SHA-256 of the unused recovery codes, comma-separated
+  recoveryCodes String    @default("")
+  /// SHA-256 of the one-time pass between the password step and the code step
+  pendingHash   String?   @unique
+  pendingUntil  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }

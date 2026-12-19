@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { inboundMessages, signatureValid } from "@/lib/ai/whatsapp-cloud";
+import { inboundMessages, readCapped, signatureValid } from "@/lib/ai/whatsapp-cloud";
 import { answer, receiveMessage } from "@/lib/ai/inbox";
 
 /**
@@ -30,8 +30,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   if (!process.env.WHATSAPP_APP_SECRET?.trim()) return new Response("Not set up", { status: 503 });
-  const raw = await req.text();
-  if (raw.length > 512_000) return new Response("Too large", { status: 413 });
+  // Meta's notifications are a few KB. Anything over 512 KB is refused without being read further.
+  const raw = await readCapped(req, 512_000);
+  if (raw === null) return new Response("Too large", { status: 413 });
   if (!signatureValid(raw, req.headers.get("x-hub-signature-256"))) return new Response("Invalid signature", { status: 401 });
   let payload: unknown;
   try {

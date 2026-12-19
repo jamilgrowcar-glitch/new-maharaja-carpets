@@ -85,3 +85,26 @@ export function inboundMessages(payload: unknown): Inbound[] {
   }
   return out;
 }
+
+/**
+ * Reads a request body, but stops at `max` bytes whatever the request claims about its size.
+ * Returns null when the body is larger, so nothing big is ever held in memory before the signature is checked.
+ */
+export async function readCapped(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get("content-length") ?? 0) > max) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  return Buffer.concat(parts).toString("utf8");
+}

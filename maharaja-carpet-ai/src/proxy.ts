@@ -10,6 +10,7 @@ export function proxy() {
 export const config = {
   matcher: [
     { source: "/((?!admin(?:/|$)|book-a-service(?:/|$)|booking/|request-a-quote(?:/|$)|quote/).*)", has: [{ type: "header", key: "content-length", value: "\\d{7,}" }] },
-    { source: "/((?!admin(?:/|$)|book-a-service(?:/|$)|booking/|request-a-quote(?:/|$)|quote/).*)", has: [{ type: "header", key: "transfer-encoding" }] },
+    // AI copy: the WhatsApp webhook may arrive in chunks; it stops reading at 512 KB itself (readCapped).
+    { source: "/((?!admin(?:/|$)|book-a-service(?:/|$)|booking/|request-a-quote(?:/|$)|quote/|api/webhooks/whatsapp$).*)", has: [{ type: "header", key: "transfer-encoding" }] },
   ],
 };

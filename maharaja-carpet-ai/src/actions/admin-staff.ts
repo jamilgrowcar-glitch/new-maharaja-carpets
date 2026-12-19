@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, destroyAllSessions, hashPassword, requireStaff, STAFF_PASSWORD_MIN, verifyPassword, type StaffUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { removeMfa } from "@/lib/mfa";
 import { PERMISSIONS } from "@/lib/permissions";
 import { normaliseMobile } from "@/lib/india";
 
@@ -162,6 +163,22 @@ export async function signOutStaffAction(_p: StaffFormState, fd: FormData): Prom
   await logActivity(by.id, "update", "User", id, `Signed ${u.email} out everywhere`);
   revalidatePath(`/admin/staff/${id}`);
   return { ok: true, message: n.count ? `Signed out of ${n.count} ${n.count === 1 ? "session" : "sessions"}.` : "They were not signed in." };
+}
+
+/** AI copy: turns off two-step sign-in for someone who lost their phone and their recovery codes. */
+export async function resetStaffMfaAction(_p: StaffFormState, fd: FormData): Promise<StaffFormState> {
+  const by = await requireStaff("users.manage");
+  const id = Number(fd.get("userId"));
+  if (id === by.id) return { message: "Change your own two-step sign-in in My account." };
+  const u = await db.user.findFirst({ where: { id, kind: "staff" }, include: { roles: { include: { role: true } } } });
+  if (!u) return { message: "Staff account not found." };
+  if (u.roles.some((r) => !canAssign(by, r.role))) return { message: "Only someone with all of this person's permissions can do this." };
+  await removeMfa(id);
+  // Whoever has the lost phone is signed out everywhere too.
+  await db.session.deleteMany({ where: { userId: id } });
+  await logActivity(by.id, "update", "User", id, `Turned off two-step sign-in for ${u.email}`);
+  revalidatePath(`/admin/staff/${id}`);
+  return { ok: true, message: "Two-step sign-in is off for them, and they were signed out. Ask them to set it up again." };
 }
 
 // ── Roles ───────────────────────────────────────────────────

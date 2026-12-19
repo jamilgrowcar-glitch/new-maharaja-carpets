@@ -315,6 +315,8 @@ async function password() {
     await c.query("begin");
     const r = await c.query(`update "User" set "passwordHash" = $2, "mustChangePassword" = false, "updatedAt" = now() at time zone 'utc' where "email" = $1 and "kind" = 'staff' returning "id"`, [email, hash]);
     if (r.rows[0]) await c.query('delete from "Session" where "userId" = $1', [r.rows[0].id]);
+    // AI copy: also clears two-step sign-in, for someone who lost their phone and their recovery codes.
+    if (r.rows[0] && (await c.query(`select to_regclass('"StaffMfa"') as t`)).rows[0].t) await c.query('delete from "StaffMfa" where "userId" = $1', [r.rows[0].id]);
     await c.query("commit");
     if (!r.rows[0]) stop("There is no staff account with this email address. Nothing was changed.");
     say("The password was changed, and this person was signed out everywhere.");

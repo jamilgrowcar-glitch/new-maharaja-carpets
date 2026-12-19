@@ -350,6 +350,24 @@ describe("automation", () => {
 });
 
 describe("the WhatsApp webhook", () => {
+  it("stops reading a chunked body at 512 KB and still takes a small chunked one", async () => {
+    process.env.WHATSAPP_APP_SECRET = "app-secret";
+    const chunks = (text: string, size: number) => {
+      const bytes = new TextEncoder().encode(text);
+      let sent = 0;
+      return new ReadableStream<Uint8Array>({ pull(c) { if (sent >= bytes.length) return c.close(); c.enqueue(bytes.slice(sent, sent + size)); sent += size; } });
+    };
+    const big = JSON.stringify({ entry: [], pad: "x".repeat(600_000) });
+    const tooBig = await waPost(new Request("http://x", { method: "POST", body: chunks(big, 64_000), duplex: "half", headers: { "transfer-encoding": "chunked", "x-hub-signature-256": "sha256=00" } } as RequestInit));
+    expect(tooBig.status).toBe(413);
+    const body = JSON.stringify({ entry: [{ changes: [{ value: { contacts: [{ wa_id: "919811111112", profile: { name: "Tara" } }], messages: [{ from: "919811111112", id: "wamid.CHUNKED", timestamp: "1766059200", type: "text", text: { body: "নমস্কার" } }] } }] }] });
+    const sig = `sha256=${createHmac("sha256", "app-secret").update(body).digest("hex")}`;
+    after.length = 0;
+    const ok = await waPost(new Request("http://x", { method: "POST", body: chunks(body, 7), duplex: "half", headers: { "x-hub-signature-256": sig } } as RequestInit));
+    expect(ok.status).toBe(200);
+    expect((await db.message.findUniqueOrThrow({ where: { externalId: "wamid.CHUNKED" } })).body).toBe("নমস্কার");
+  });
+
   it("answers Meta's check only with the right verify token", async () => {
     process.env.WHATSAPP_VERIFY_TOKEN = "verify-me";
     const ok = await waVerify(new Request("http://x/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=42"));
