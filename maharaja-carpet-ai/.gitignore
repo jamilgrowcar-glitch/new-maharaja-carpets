@@ -1,0 +1,31 @@
+# dependencies
+/node_modules
+
+# Next.js build output
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Prisma generated client and local database
+/src/generated/
+/prisma/*.db
+/prisma/*.db-journal
+/prisma/*.db-wal
+/prisma/*.db-shm
+/backups/
+
+# secrets: never commit these
+.env
+.env.local
+.env.online
+.env.*.local
+
+# uploads stored on disk (back these up separately, see README)
+/storage/
+/public/uploads/
+
+# logs and OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db
