@@ -19,6 +19,7 @@
     "db:demo": "tsx prisma/seed-demo.ts && tsx prisma/demo-photos.ts",
     "db:demo-photos": "tsx prisma/demo-photos.ts",
     "vercel-build": "node scripts/vercel-build.mjs",
+    "amplify-build": "node scripts/amplify-build.mjs",
     "online:setup": "node scripts/online.mjs setup",
     "online:password": "node scripts/online.mjs password",
     "online:backup": "node scripts/online.mjs backup",

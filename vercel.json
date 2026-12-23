@@ -1,6 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["bom1"],
-  "buildCommand": "npm run vercel-build"
+  "regions": [
+    "bom1"
+  ],
+  "buildCommand": "npm run vercel-build",
+  "git": {
+    "deploymentEnabled": {
+      "amplify-setup": false
+    }
+  }
 }
