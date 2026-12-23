@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": [
+    "bom1"
+  ],
+  "buildCommand": "npm run vercel-build",
+  "schedules": {
+    "automation": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/automation",
+      "requestMethod": "GET"
+    }
+  }
+}
