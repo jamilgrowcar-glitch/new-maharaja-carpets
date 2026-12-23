@@ -41,7 +41,8 @@ export async function SiteHeader() {
       <AnnouncementBar items={[...barCampaigns, ...announcements]} />
       <header className="site-header sticky top-0 z-40 border-b border-ivory-deep bg-ivory/95 backdrop-blur supports-[backdrop-filter]:bg-ivory/85">
         <div className="container-site flex h-[4.5rem] items-center gap-2 sm:gap-3 lg:gap-6">
-          <Logo brandName={settings.brandName} logoUrl={settings.logoUrl} />
+          {/* The top of the page shows the name without "NEW" (owner's choice); everywhere else keeps the full name. */}
+          <Logo brandName={settings.brandName.replace(/^new\s+/i, "")} logoUrl={settings.logoUrl} />
 
           <form action="/search" role="search" className="header-search relative ml-auto hidden max-w-md flex-1 md:block lg:ml-4">
             <label htmlFor="header-search" className="sr-only">Search products and services</label>

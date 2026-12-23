@@ -11,7 +11,7 @@ export const getSiteSettings = cache(async () => {
   return (
     s ?? {
       id: 1,
-      brandName: "MAHARAJA CARPETS",
+      brandName: "NEW MAHARAJA CARPETS",
       tagline: "",
       logoUrl: null,
       phone: "",
