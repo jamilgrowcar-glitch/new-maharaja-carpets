@@ -33,7 +33,7 @@ async function main() {
     update: {},
     create: {
       id: 1,
-      brandName: "NEW MAHARAJA CARPETS",
+      brandName: "MAHARAJA CARPETS",
       tagline: "Flooring, blinds, carpets, interiors, furniture and cleaning",
       phone: process.env.BUSINESS_PHONE || "+91 9830441961",
       email: process.env.BUSINESS_EMAIL || "maharajacarpets1986@gmail.com",

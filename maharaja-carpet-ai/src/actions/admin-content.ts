@@ -96,7 +96,7 @@ export async function saveSeoSettingsAction(_p: ContentState, fd: FormData): Pro
   if (googleVerification && !/^[A-Za-z0-9_-]{10,100}$/.test(googleVerification)) errors.googleVerification = "Paste the code from Google Search Console (HTML tag method)";
   if (Object.keys(errors).length) return { message: BAD, fieldErrors: errors };
   const data = { defaultMetaDescription, googleVerification, allowIndexing: fd.get("allowIndexing") === "on" };
-  await db.siteSetting.upsert({ where: { id: 1 }, update: data, create: { id: 1, brandName: "NEW MAHARAJA CARPETS", ...data } });
+  await db.siteSetting.upsert({ where: { id: 1 }, update: data, create: { id: 1, brandName: "MAHARAJA CARPETS", ...data } });
   await logActivity(staff.id, "update", "SEO", "settings", `Updated search engine settings (${data.allowIndexing ? "site can be listed" : "site asks not to be listed"})`);
   refresh();
   return { ok: true, message: "Search engine settings saved." };
