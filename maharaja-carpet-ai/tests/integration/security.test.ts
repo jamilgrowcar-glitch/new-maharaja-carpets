@@ -2,13 +2,18 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { cleanUp, form, jar, outcome, tmp } from "./harness";
+
+const later: (() => unknown)[] = [];
+vi.mock("next/server", () => ({ after: (fn: () => unknown) => void later.push(fn) }));
+
 import { db } from "@/lib/db";
 import { createSession, getCurrentStaff, hashPassword, loginSucceeded, startLogin, takeTurn } from "@/lib/auth";
 import { saveProductImage } from "@/lib/uploads";
-import { resetPasswordAction } from "@/actions/account";
+import { requestPasswordResetAction, resetPasswordAction } from "@/actions/account";
+import { beginRazorpayPaymentAction, confirmRazorpayPaymentAction, reportRazorpayFailureAction } from "@/actions/checkout";
 
 afterAll(async () => {
   await db.$disconnect();
@@ -97,4 +102,36 @@ it("allows nothing until a temporary password is replaced", async () => {
   const staff = await getCurrentStaff();
   expect(staff?.mustChangePassword).toBe(true);
   expect([...staff!.permissions]).toEqual([]);
+});
+
+describe("asking for a password reset", () => {
+  const ask = (email: string) => requestPasswordResetAction(null, form({ email }));
+  it("answers before anything is looked up, the same for known and unknown addresses, and only so often", async () => {
+    await db.user.create({ data: { name: "Known", email: "known@test.invalid", phone: "", kind: "customer", passwordHash: "x" } });
+    const before = await db.passwordReset.count();
+    const [known, unknown] = [await ask("known@test.invalid"), await ask("nobody@test.invalid")];
+    expect(known).toEqual(unknown);
+    expect(await db.passwordReset.count()).toBe(before);
+    for (const f of later.splice(0)) await f();
+    expect(await db.passwordReset.count()).toBe(before + 1);
+    for (let i = 0; i < 8; i++) expect((await ask("known@test.invalid"))?.ok).toBe(true);
+    expect(await ask("known@test.invalid")).toMatchObject({ message: expect.stringMatching(/Too many requests/) });
+    expect(later).toHaveLength(8);
+    for (const f of later.splice(0)) await f();
+    // At most three working links an hour for one person.
+    expect(await db.passwordReset.count()).toBe(before + 3);
+  });
+});
+
+it("payment calls with made-up values are refused, never an error", async () => {
+  vi.stubEnv("RAZORPAY_KEY_ID", "rzp_test_x");
+  vi.stubEnv("RAZORPAY_KEY_SECRET", "made-up-secret");
+  for (const bad of [null, undefined, 5, {}, { contains: "" }, [], "x".repeat(5000)]) {
+    expect(await beginRazorpayPaymentAction(bad as never, "t")).toMatchObject({ ok: false });
+    expect(await beginRazorpayPaymentAction("N1", bad as never)).toMatchObject({ ok: false });
+    expect(await confirmRazorpayPaymentAction(bad as never)).toMatchObject({ ok: false });
+    expect(await confirmRazorpayPaymentAction({ number: "N1", token: "t", orderId: bad, paymentId: "p", signature: "s" } as never)).toMatchObject({ ok: false });
+    expect(await reportRazorpayFailureAction({ number: "N1", token: "t", orderId: bad, reason: "" } as never)).toBeUndefined();
+  }
+  vi.unstubAllEnvs();
 });

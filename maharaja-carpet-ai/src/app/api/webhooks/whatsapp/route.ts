@@ -1,7 +1,7 @@
 import { after } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { inboundMessages, readCapped, signatureValid } from "@/lib/ai/whatsapp-cloud";
 import { answer, receiveMessage } from "@/lib/ai/inbox";
+import { sameToken } from "@/lib/signatures";
 
 /**
  * WhatsApp Business Cloud API webhook. In Meta's app dashboard > WhatsApp > Configuration:
@@ -19,14 +19,12 @@ const GATHER_MS = process.env.NODE_ENV === "test" ? 0 : 3000;
 /** Stop starting new answers after this long; the automation run answers the rest. */
 const TIME_BUDGET_MS = 200_000;
 
-const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-
 /** Meta's one-time check when the webhook is saved. */
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const token = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
   if (!token) return new Response("Not set up", { status: 503 });
-  if (u.searchParams.get("hub.mode") === "subscribe" && same(u.searchParams.get("hub.verify_token") ?? "", token)) {
+  if (u.searchParams.get("hub.mode") === "subscribe" && sameToken(token, u.searchParams.get("hub.verify_token"))) {
     return new Response(u.searchParams.get("hub.challenge") ?? "", { status: 200, headers: { "Content-Type": "text/plain" } });
   }
   return new Response("Forbidden", { status: 403 });

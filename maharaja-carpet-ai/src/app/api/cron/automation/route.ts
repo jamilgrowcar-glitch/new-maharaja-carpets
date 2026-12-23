@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { runAutomation } from "@/lib/ai/automation";
+import { sameToken } from "@/lib/signatures";
 
 /**
  * Runs the automation engine once. A Vercel Schedule (vercel.json, every 15 minutes) calls it with
@@ -11,9 +11,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return new Response("CRON_SECRET is not set", { status: 503 });
-  const given = req.headers.get("authorization") ?? "";
-  const want = `Bearer ${secret}`;
-  if (given.length !== want.length || !timingSafeEqual(Buffer.from(given), Buffer.from(want))) return new Response("Unauthorized", { status: 401 });
+  if (!sameToken(`Bearer ${secret}`, req.headers.get("authorization"))) return new Response("Unauthorized", { status: 401 });
   const summary = await runAutomation();
   return Response.json({ ok: true, summary });
 }

@@ -62,7 +62,7 @@ export async function loginSucceeded(attemptId: number) {
  * Slows down automated use of a form: at most `max` per hour from one connection.
  * Returns null when there were too many. giveBack() is for when nothing came of it.
  */
-export async function takeTurn(form: "registration" | "booking" | "quote" | "order", ip: string, max = 10) {
+export async function takeTurn(form: "registration" | "booking" | "quote" | "order" | "reset", ip: string, max = 10) {
   const email = `(${form})`;
   const mine = await inTurn(`turn:${form}`, async (tx) => {
     const used = await tx.loginAttempt.count({ where: { email, ipAddress: ip, createdAt: { gte: new Date(Date.now() - 3600_000) } } });

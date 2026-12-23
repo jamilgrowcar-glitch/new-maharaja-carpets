@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -104,27 +105,31 @@ export async function requestPasswordResetAction(_prev: FormState, fd: FormData)
     return { ok: false, message: "Password reset by email is not available yet. Please contact us and we will help you get back into your account." };
   }
 
-  const user = await db.user.findUnique({ where: { email: parsed.data } });
-  const recent = user ? await db.passwordReset.count({ where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 3600_000) } } }) : 0;
-  let sent = false;
-  if (user && user.kind === "customer" && user.isActive && recent < 3) {
-    const token = randomBytes(32).toString("base64url");
-    await db.passwordReset.create({ data: { tokenHash: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) } });
-    const { brandName } = await getSiteSettings();
-    const r = await sendMail(
-      user.email,
-      `Reset your ${brandName} password`,
-      `Hello ${user.name},\n\nUse this link to choose a new password. It works once, for ${RESET_MINUTES} minutes:\n${siteUrl(`/account/reset-password?token=${token}`)}\n\nIf you did not ask for this, you can ignore this email.`,
-    );
-    sent = r.sent;
-  }
+  if (!(await takeTurn("reset", (await requestMeta()).ip))) return { message: "Too many requests from this connection. Please try again in an hour, or contact us." };
+
+  // Done after the answer has gone out: neither the words nor the waiting time tell whether an account exists.
+  after(() => sendResetLink(parsed.data).catch((e) => console.error("Password reset email failed:", e)));
+
   if (!mailConfigured()) {
     // Development without email: say so plainly rather than pretending something was sent.
     return { ok: true, message: "Email is not set up on this site yet, so no email was sent. (Development: if the account exists, the reset link is in the server log.)" };
   }
-  // Same answer whether or not the account exists, so this form cannot be used to find out who has an account.
-  void sent;
   return { ok: true, message: `If an account exists for ${parsed.data}, we have emailed a link to reset the password. It works for ${RESET_MINUTES} minutes.` };
+}
+
+async function sendResetLink(address: string) {
+  const user = await db.user.findUnique({ where: { email: address } });
+  if (!user || user.kind !== "customer" || !user.isActive) return;
+  if ((await db.passwordReset.count({ where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 3600_000) } } })) >= 3) return;
+  const token = randomBytes(32).toString("base64url");
+  await db.passwordReset.create({ data: { tokenHash: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) } });
+  const { brandName } = await getSiteSettings();
+  const r = await sendMail(
+    user.email,
+    `Reset your ${brandName} password`,
+    `Hello ${user.name},\n\nUse this link to choose a new password. It works once, for ${RESET_MINUTES} minutes:\n${siteUrl(`/account/reset-password?token=${token}`)}\n\nIf you did not ask for this, you can ignore this email.`,
+  );
+  if (!r.sent) console.error("A password reset email could not be sent.");
 }
 
 export async function resetPasswordAction(_prev: FormState, fd: FormData): Promise<FormState> {

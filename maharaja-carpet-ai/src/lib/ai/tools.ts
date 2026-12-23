@@ -437,7 +437,8 @@ export async function runTool(name: string, input: unknown, ctx: RunContext): Pr
     return { content: out, isError: false };
   } catch (e) {
     console.error(`AI tool ${name} failed:`, e);
-    return { content: `The tool failed: ${(e as Error).message}`.slice(0, 300), isError: true };
+    // Details of a fault are for staff only; a customer's assistant could repeat them in the chat.
+    return { content: ctx.staff ? `The tool failed: ${(e as Error).message}`.slice(0, 300) : "The tool failed. Say a team member will help.", isError: true };
   }
 }
 

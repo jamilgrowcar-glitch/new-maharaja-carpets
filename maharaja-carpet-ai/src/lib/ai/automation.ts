@@ -93,14 +93,20 @@ export async function runAutomation(now = new Date(), budgetMs = TIME_BUDGET_MS)
   return summary;
 }
 
-/** Sends an event to N8N_WEBHOOK_URL, signed with N8N_WEBHOOK_SECRET (header X-Signature: sha256 HMAC). Never throws. */
+/** Sends an event to N8N_WEBHOOK_URL, signed with N8N_WEBHOOK_SECRET (header X-Signature: sha256 HMAC). Never throws.
+ * Business figures only leave over https and signed: without the secret, or with an http address, nothing is sent. */
 export async function emitEvent(type: string, data: unknown) {
   const url = process.env.N8N_WEBHOOK_URL?.trim();
   if (!url) return false;
+  const secret = process.env.N8N_WEBHOOK_SECRET?.trim();
+  if (!secret || !/^https:\/\//i.test(url)) {
+    console.error("n8n event not sent: N8N_WEBHOOK_URL must start with https:// and N8N_WEBHOOK_SECRET must be set.");
+    return false;
+  }
   const body = JSON.stringify({ type, at: new Date().toISOString(), data });
-  const sig = createHmac("sha256", process.env.N8N_WEBHOOK_SECRET ?? "").update(body).digest("hex");
+  const sig = createHmac("sha256", secret).update(body).digest("hex");
   try {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Signature": `sha256=${sig}` }, body, signal: AbortSignal.timeout(10_000) });
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Signature": `sha256=${sig}` }, body, redirect: "error", signal: AbortSignal.timeout(10_000) });
     return r.ok;
   } catch {
     return false;

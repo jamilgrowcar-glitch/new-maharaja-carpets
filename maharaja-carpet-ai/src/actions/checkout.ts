@@ -79,6 +79,11 @@ export async function placeOrderAction(_prev: CheckoutState, fd: FormData): Prom
   redirect(`/checkout/pay/${order.number}?t=${order.accessToken}`);
 }
 
+/** These actions are called with plain values, not a form, so what really arrived is checked here. */
+const text = z.string().min(1).max(300);
+const paymentRef = z.object({ number: text, token: z.string().max(300), orderId: text });
+const paymentResult = paymentRef.extend({ paymentId: text, signature: text });
+
 async function loadPayableOrder(number: string, token: string) {
   const order = await db.order.findUnique({ where: { number } });
   const customer = await getCurrentCustomer();
@@ -90,6 +95,7 @@ export type PayStart = { ok: true; keyId: string; providerOrderId: string; amoun
 
 /** Razorpay: opens (or reuses) a payment attempt and returns what Razorpay Checkout needs. */
 export async function beginRazorpayPaymentAction(number: string, token: string): Promise<PayStart> {
+  if (!text.safeParse(number).success || typeof token !== "string") return { ok: false, message: "Order not found." };
   try {
     const mode = paymentMode();
     if (mode.provider !== "razorpay") return { ok: false, message: "Razorpay is not set up on this site." };
@@ -113,6 +119,7 @@ export async function beginRazorpayPaymentAction(number: string, token: string):
 export async function confirmRazorpayPaymentAction(input: { number: string; token: string; orderId: string; paymentId: string; signature: string }): Promise<{ ok: boolean; message: string; redirectTo?: string }> {
   const secret = process.env.RAZORPAY_KEY_SECRET?.trim();
   if (!secret) return { ok: false, message: "Razorpay is not set up on this site." };
+  if (!paymentResult.safeParse(input).success) return { ok: false, message: "Payment not recognised." };
   const pay = await db.payment.findUnique({ where: { providerOrderId: input.orderId }, include: { order: true } });
   const customer = await getCurrentCustomer();
   if (!pay || pay.order.number !== input.number || !canViewOrder(pay.order, { customerId: customer?.id, token: input.token })) {
@@ -145,6 +152,7 @@ export async function confirmRazorpayPaymentAction(input: { number: string; toke
 
 /** Razorpay reported a failed attempt (card declined etc.). Recorded for the order timeline only. */
 export async function reportRazorpayFailureAction(input: { number: string; token: string; orderId: string; reason: string }) {
+  if (!paymentRef.safeParse(input).success) return;
   const pay = await db.payment.findUnique({ where: { providerOrderId: input.orderId }, include: { order: true } });
   const customer = await getCurrentCustomer();
   if (!pay || pay.order.number !== input.number || !canViewOrder(pay.order, { customerId: customer?.id, token: input.token })) return;

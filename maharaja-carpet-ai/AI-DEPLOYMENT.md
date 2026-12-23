@@ -16,33 +16,52 @@ copy stops itself, but please don't rely on that.
 | Meta Business account + WhatsApp Business Platform number | WhatsApp automation | Meta charges per conversation or message by category for India. The number must **not** be in use in the normal WhatsApp app. Business verification can take days |
 | WhatsApp message templates (e.g. booking reminder) | Messages more than 24 hours after the customer last wrote | Approved by Meta, usually within a day |
 
-## Steps
+## Steps (no commands to type)
 
-### 1. Database
-Follow **Step 1** of `VERCEL-GUIDE.md` to make a **new** Supabase project, for example “maharaja-carpet-ai”. Don't
-reuse the live project.
+Never put a password or key in a chat, an email or on GitHub. They go only into Vercel's settings page.
 
-### 2. Settings file
-In this folder (`maharaja-carpet-ai`), copy `.env.online.example` to `.env.online`. Fill it with the **new** project's
-values, then add the AI lines from `.env.example`:
+### 1. Database (Supabase)
+1. On supabase.com make a **new project**, for example "maharaja-ai-trial". Region **Mumbai** if offered.
+2. Choose a long database password with **only letters and numbers** and save it somewhere safe.
+3. Switch **Enable Data API** off. The site doesn't use it.
 
-- `ANTHROPIC_API_KEY`
-- `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`
-- `CRON_SECRET`: 32 or more random characters
+Never reuse the live site's project. If its address is pasted by mistake, the copy stops itself.
 
-Leave out any line you don't have yet; that part simply stays off.
+### 2. The code
+The folder `maharaja-carpet-ai` must be on the repository's `main` branch (merge the pull request, after your approval),
+or the new Vercel project's Production Branch must be set to the branch that holds it.
 
-### 3. Fill the database
-Run `npm install`, then `npm run online:setup`, in this folder. This creates the tables, including the 11 AI tables,
-and marks the database as the AI copy.
-
-### 4. Vercel
-1. In Vercel, **Add New > Project**, and pick the same GitHub repository.
+### 3. Website (Vercel)
+1. **Create New > Project**, and import the same GitHub repository. Name it, for example, "maharaja-ai-trial".
 2. Set **Root Directory** to `maharaja-carpet-ai`. This is what keeps it apart from the live site.
-3. Import `.env.online` under Environment Variables, as in `VERCEL-GUIDE.md`. Set `NEXT_PUBLIC_SITE_URL` to the new
-   project's address.
-4. Deploy. The automation (`vercel.json`, a Vercel Schedule every 15 minutes) is set up by itself. If Vercel
-   refuses the `schedules` part of `vercel.json`, the feature is not available on that account yet: tell the developer.
+3. Add these **Environment Variables**, for all environments:
+
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | Supabase > **Connect** > **Transaction pooler**, with your password in place of `[YOUR-PASSWORD]` |
+| `SUPABASE_URL` | The project URL (`https://....supabase.co`) |
+| `SUPABASE_SECRET_KEY` | Supabase > Settings > API Keys, the **secret** key |
+| `SITE_LOCK_PASSWORD` | The trial password you give to staff: 16 or more characters |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Your first admin sign-in (12 or more characters) |
+| `CRON_SECRET` | 32 or more random letters and numbers |
+
+4. **Deploy.** The first time, it makes the tables, the private file store, categories, services, demo products and your
+   admin sign-in by itself (`scripts/first-setup.mjs`). It does this only while there is no staff account.
+5. Open the address. The browser asks for the trial password (any user name). Then go to `/admin` and sign in. You must
+   choose a new password straight away. Afterwards delete `ADMIN_PASSWORD` in Vercel.
+
+The automation (`vercel.json`, a Vercel Schedule every 15 minutes) is set up by itself. If Vercel refuses the `schedules`
+part, the feature is not available on that account yet: tell the developer.
+
+**The lock.** Without `SITE_LOCK_PASSWORD` the site stays shut online; it never opens by accident. Opening it to everyone
+is a separate decision: remove `SITE_LOCK_PASSWORD`, set `SITE_PUBLIC` to `yes`, and deploy again.
+
+*With the shop's own data on a computer, `npm run online:setup` (see `VERCEL-GUIDE.md`) can be used before the first deploy
+instead, to copy the real products.*
+
+### 4. Later, when you want them
+`ANTHROPIC_API_KEY` for the assistants (at most 300 runs in 24 hours; `AI_RUNS_PER_DAY` changes that), and the
+`WHATSAPP_...` lines from `.env.example`. A line that is missing simply leaves that part off.
 
 ### 5. Staging first
 For the first weeks, use the copy as staging. Give its address only to staff, and keep:

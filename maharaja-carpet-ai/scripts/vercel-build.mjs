@@ -5,6 +5,7 @@
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { firstSetup } from "./first-setup.mjs";
 
 const missing = ["DATABASE_URL", "SUPABASE_URL", "SUPABASE_SECRET_KEY"].filter((k) => !process.env[k]?.trim());
 if (missing.length) {
@@ -17,5 +18,13 @@ const run = (...args) => {
 };
 // The AI copy never touches a database that is not its own (scripts/db-guard.mjs). Checked on every build.
 run(path.join("scripts", "db-guard.mjs"));
-if (process.env.VERCEL_ENV === "production") run(path.join("node_modules", "prisma", "build", "index.js"), "migrate", "deploy");
+if (process.env.VERCEL_ENV === "production") {
+  run(path.join("node_modules", "prisma", "build", "index.js"), "migrate", "deploy");
+  try {
+    console.log(`First setup: ${await firstSetup()}`);
+  } catch (e) {
+    console.error(`\nFirst setup stopped: ${e.message}\n`);
+    process.exit(1);
+  }
+}
 run(path.join("node_modules", "next", "dist", "bin", "next"), "build");

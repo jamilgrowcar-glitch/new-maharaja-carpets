@@ -142,7 +142,7 @@ async function answerNow(conversationId: number) {
   const run = await runAgent({ agent: "customer_support", messages: turns, trigger: conv.channel === "test" ? "test" : "whatsapp", staff: null, language: conv.language as Lang, conversationId, leadId: conv.leadId ?? undefined, relatedType: "Conversation", relatedId: String(conversationId) });
 
   if (run.status !== "ok") {
-    await notify("inbox.view", { kind: "message", title: `Customer waiting: ${conv.customerName || conv.externalId}`, body: run.status === "disabled" ? "The assistant is off. Please reply yourself." : `The assistant could not answer: ${run.error}`, href: `/admin/ai/inbox/${conversationId}` });
+    await notify("inbox.view", { kind: "message", title: `Customer waiting: ${conv.customerName || conv.externalId}`, body: run.status === "disabled" ? `The assistant did not answer: ${run.error} Please reply yourself.` : `The assistant could not answer: ${run.error}`, href: `/admin/ai/inbox/${conversationId}` });
     return run.status === "disabled" ? ("assistant_off" as const) : ("assistant_failed" as const);
   }
   // The customer wrote again meanwhile: this answer is out of date. The newer message has its own answer coming (or the

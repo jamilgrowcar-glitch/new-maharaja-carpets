@@ -18,6 +18,11 @@ import { LANG_LABEL, type Lang } from "@/lib/ai/grounding";
 
 export const MODEL = () => process.env.AI_MODEL?.trim() || "claude-opus-5-5";
 const MAX_ROUNDS = 8;
+/** Keeps the bill in check whatever happens: runs of all assistants together in 24 hours (AI_RUNS_PER_DAY changes it). */
+export const runsPerDay = () => {
+  const n = Number(process.env.AI_RUNS_PER_DAY);
+  return Number.isInteger(n) && n > 0 ? n : 300;
+};
 
 type CreateParams = Anthropic.Beta.MessageCreateParamsNonStreaming;
 export type ModelCaller = (params: CreateParams) => Promise<Anthropic.Beta.BetaMessage>;
@@ -57,6 +62,8 @@ export type RunResult = {
 export async function aiAvailable(): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (!process.env.ANTHROPIC_API_KEY?.trim() && caller === callClaude) return { ok: false, reason: "The Claude API key (ANTHROPIC_API_KEY) is not set." };
   if (!(await automationSettings()).aiEnabled) return { ok: false, reason: "The AI assistant is switched off in AI Business Centre > Automation." };
+  const today = await db.agentRun.count({ where: { status: { not: "disabled" }, createdAt: { gte: new Date(Date.now() - 86400_000) } } });
+  if (today >= runsPerDay()) return { ok: false, reason: `The assistants reached the safety limit of ${runsPerDay()} runs in 24 hours. They start again by themselves later.` };
   return { ok: true };
 }
 

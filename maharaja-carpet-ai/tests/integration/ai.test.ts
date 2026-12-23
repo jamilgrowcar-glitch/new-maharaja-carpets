@@ -20,7 +20,7 @@ import { answer, receiveAndAnswer, receiveMessage, setMode, ALL_CHAT_ANSWERS_PER
 import { claimJob, finishJob } from "@/lib/ai/jobs";
 import { createApproval, decide } from "@/lib/ai/approvals";
 import * as actions from "@/actions/ai";
-import { runAutomation } from "@/lib/ai/automation";
+import { emitEvent, runAutomation } from "@/lib/ai/automation";
 import { assertOwnDatabase } from "@/lib/ai/instance";
 import { createQuoteRequest } from "@/lib/quotes";
 import { availability } from "@/lib/bookings";
@@ -616,5 +616,53 @@ describe("the AI Business Centre buttons", () => {
     expect(await db.message.findFirstOrThrow({ where: { conversationId: id, direction: "out" } })).toMatchObject({ status: "sent", sentById: staff["Sales Staff"], aiGenerated: false });
     await as("Technician");
     expect((await outcome(() => actions.staffReplyAction(null, form({ conversationId: String(id), text: "x" })))).to).toBe("/admin?denied=1");
+  });
+});
+
+describe("security: spending, faults and secrets", () => {
+  it("stops every assistant at the daily limit, without calling Claude", async () => {
+    script(say("one"), say("two"));
+    const ran = await db.agentRun.count({ where: { status: { not: "disabled" } } });
+    vi.stubEnv("AI_RUNS_PER_DAY", String(ran + 1));
+    const go = async () => runAgent({ agent: "reporting", messages: [{ role: "user", content: "Hello" }], trigger: "admin", staff: await as("Super Admin") });
+    expect((await go()).status).toBe("ok");
+    const stopped = await go();
+    expect(stopped).toMatchObject({ status: "disabled", error: expect.stringMatching(/safety limit/) });
+    expect(calls).toHaveLength(1);
+    vi.stubEnv("AI_RUNS_PER_DAY", "not a number");
+    expect(ran + 1).toBeLessThan(300);
+    expect((await go()).status).toBe("ok");
+    vi.unstubAllEnvs();
+  });
+  it("keeps the details of a fault away from customers", async () => {
+    const broken = vi.spyOn(db.product, "findMany").mockRejectedValue(new Error("secret table detail"));
+    const seen: string[] = [];
+    const look = (p: Anthropic.Beta.MessageCreateParamsNonStreaming) => (seen.push(lastToolResult(p).text), say("Sorry"));
+    script(use("search_products", { query: "rug" }), look, use("search_products", { query: "rug" }), look);
+    await runAgent({ agent: "customer_support", messages: [{ role: "user", content: "rug?" }], trigger: "test", staff: null });
+    await runAgent({ agent: "inventory", messages: [{ role: "user", content: "rug?" }], trigger: "admin", staff: await as("Super Admin") });
+    broken.mockRestore();
+    expect(seen[0]).not.toContain("secret table detail");
+    expect(seen[1]).toContain("secret table detail");
+  });
+  it("refuses secrets with unusual letters instead of failing", async () => {
+    process.env.CRON_SECRET = "c".repeat(32);
+    process.env.WHATSAPP_VERIFY_TOKEN = "verify-me";
+    expect((await cron(new Request("http://x/", { headers: { authorization: `Bearer ${"c".repeat(31)}é` } }))).status).toBe(401);
+    expect((await waVerify(new Request(`http://x/?hub.mode=subscribe&hub.challenge=1&hub.verify_token=${encodeURIComponent("verify-mé")}`))).status).toBe(403);
+  });
+  it("sends business events only signed and over https", async () => {
+    fetchMock.mockResolvedValue(new Response("ok"));
+    vi.stubEnv("N8N_WEBHOOK_URL", "https://n8n.test/hook");
+    expect(await emitEvent("x", {})).toBe(false);
+    vi.stubEnv("N8N_WEBHOOK_SECRET", "s3cret");
+    vi.stubEnv("N8N_WEBHOOK_URL", "http://n8n.test/hook");
+    expect(await emitEvent("x", {})).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.stubEnv("N8N_WEBHOOK_URL", "https://n8n.test/hook");
+    expect(await emitEvent("x", {})).toBe(true);
+    const sent = fetchMock.mock.calls[0][1] as { body: string; headers: Record<string, string> };
+    expect(sent.headers["X-Signature"]).toBe(`sha256=${createHmac("sha256", "s3cret").update(sent.body).digest("hex")}`);
+    vi.unstubAllEnvs();
   });
 });

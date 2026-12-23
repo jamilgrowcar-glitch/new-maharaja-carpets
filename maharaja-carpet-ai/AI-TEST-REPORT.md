@@ -160,3 +160,30 @@ npx vitest run
 npx next build && npx next start -p 3100
 node scripts/smoke-check.mjs http://localhost:3100 <admin email> <admin password>
 ```
+
+## Security check, 23 December 2026
+
+Scope: the code of this copy (20-point policy, OWASP Top 10 as a guide) and live attacks on a production build on a
+developer machine with a new, empty database. Not covered: real Vercel, Supabase, Claude, WhatsApp and n8n; an outside
+penetration test. No system is completely secure.
+
+| # | Severity | Found | Fixed |
+|---|---|---|---|
+| 1 | HIGH (for a private trial) | Nothing kept strangers out of the trial site | `src/lib/site-lock.ts`: password for every page, shut when not set up |
+| 2 | MEDIUM | AI spending was limited per hour but not per day | 300 runs in 24 hours for all assistants together |
+| 3 | MEDIUM | In the first version of the lock, a form action could reach the app through a picture address | Only viewing picture files is open |
+| 4 | LOW | Response time of "forgot password" could show who has an account; no limit per connection | Work is done after the answer; 10 an hour per connection |
+| 5 | LOW | Unusual letters in the cron or WhatsApp secret gave an error page | Refused normally |
+| 6 | LOW | n8n events could be sent unsigned or over http | Sent only signed and over https |
+| 7 | LOW | Payment calls did not check the kind of values sent | Checked; refused |
+| 8 | LOW | Fault details could reach a customer through the assistant | Staff only |
+| 9 | LOW | A newly set up site allowed search engines | Off until allowed in Admin > SEO |
+
+Each fix has a regression test, except 9, which was checked by running the setup.
+
+Left as they are: two-step sign-in is optional (switch it on for every admin); without `DATABASE_CA_CERT` the database
+connection is encrypted but Supabase's certificate is not checked; Next.js needs inline scripts in the content policy;
+the trial password itself has no try limit, so it must be long; visitors' addresses come from a header that is
+trustworthy on Vercel but not on every host; the daily AI limit is counted before a run, so a few runs at the same moment
+can pass it.
+
