@@ -29,7 +29,7 @@ export default async function FollowUpsPage({ searchParams }: Props) {
 
   return (
     <div>
-      <PageHead title="Follow-ups" intro="Calls and messages planned for leads. The daily automation adds one for every lead nobody has contacted for a few days." />
+      <PageHead title="Follow-ups" intro="Calls and messages planned for leads. The automation adds one for every lead nobody has contacted for a few days." />
       <Tabs label="Show" current={show} href={href} tabs={[["due", "Due now"], ["week", "Next 7 days"], ["done", "Done"]]} />
       <p className="mt-3 text-sm"><Link href={sp.mine ? `/admin/ai/follow-ups?show=${show}` : `/admin/ai/follow-ups?show=${show}&mine=1`} className="text-forest underline underline-offset-4">{sp.mine ? "Show everyone's" : "Show only mine"}</Link></p>
       <ul className="mt-4 space-y-3">

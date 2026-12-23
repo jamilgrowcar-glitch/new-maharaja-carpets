@@ -9,11 +9,15 @@ import { answer, receiveMessage } from "@/lib/ai/inbox";
  *   Verify token:  the value of WHATSAPP_VERIFY_TOKEN
  *   Subscribe to:  messages
  * Every call must be signed with the app secret (WHATSAPP_APP_SECRET); unsigned calls are refused.
- * Messages are stored before Meta gets its answer; the assistant replies just afterwards (and automation picks up
- * any chat that was missed).
+ * Messages are stored before Meta gets its answer; the assistant replies just afterwards (and the automation run,
+ * every 15 minutes, picks up any chat that was missed).
  */
 
-export const maxDuration = 60;
+export const maxDuration = 300;
+/** Customers often send two or three short messages in a row: wait a moment, so one answer covers them all. */
+const GATHER_MS = process.env.NODE_ENV === "test" ? 0 : 3000;
+/** Stop starting new answers after this long; the automation run answers the rest. */
+const TIME_BUDGET_MS = 200_000;
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -45,9 +49,16 @@ export async function POST(req: Request) {
     const r = await receiveMessage({ channel: "whatsapp", from: m.from, name: m.name, text: m.text, externalId: m.id, at: m.timestamp });
     if (!r.duplicate && r.outcome === "to_answer") toAnswer.add(r.conversationId);
   }
-  after(async () => {
-    for (const id of toAnswer) await answer(id).catch((e) => console.error("WhatsApp answer failed:", e));
-  });
+  if (toAnswer.size) {
+    after(async () => {
+      await new Promise((r) => setTimeout(r, GATHER_MS));
+      const started = Date.now();
+      for (const id of toAnswer) {
+        if (Date.now() - started > TIME_BUDGET_MS) break;
+        await answer(id).catch((e) => console.error("WhatsApp answer failed:", e));
+      }
+    });
+  }
   // Status updates (delivered, read) are acknowledged and not stored.
   return new Response("OK", { status: 200 });
 }

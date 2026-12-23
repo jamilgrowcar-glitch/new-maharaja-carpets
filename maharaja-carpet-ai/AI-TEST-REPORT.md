@@ -1,6 +1,6 @@
 # AI Business Centre: test report
 
-Date: 19 December 2026 (first run 18 December; re-run after two-step sign-in and the webhook fix). Everything below was run on the copy (`maharaja-carpet-ai/`) with its own local
+Date: 23 December 2026 (first run 18 December; run again after a full review found and fixed 11 faults, listed below). Everything below was run on the copy (`maharaja-carpet-ai/`) with its own local
 database, never the live one.
 
 ## Results
@@ -8,7 +8,7 @@ database, never the live one.
 | Check | Result |
 |---|---|
 | Type check (`npx tsc --noEmit`) | Passed |
-| All automated tests (`npx vitest run`) | **332 of 332 passed** (21 files): the 272 tests of the original website plus 60 new ones |
+| All automated tests (`npx vitest run`) | **343 of 343 passed** (21 files): the 272 tests of the original website plus 71 new ones |
 | Production build (`next build`) | Passed |
 | Browser check (`scripts/smoke-check.mjs`): every page opened in Chromium, looking for errors, console errors and sideways scrolling on a phone | **No problems**: 250 public pages on desktop, 60 on a phone, and 74 admin page visits (every menu page including the 8 AI screens, on desktop and phone) |
 | Database migration on a copy of the local database | Applied; the undo script also tested (tables removed, role permissions restored, products intact) |
@@ -61,7 +61,7 @@ Each test runs against a real, temporary PostgreSQL database with every migratio
 - An approved price change is applied.
 - If the price changed in the meantime, the approval fails instead of overwriting.
 
-**Daily automation**
+**Automation**
 - Running it twice does nothing twice.
 - The cron address refuses a wrong secret.
 
@@ -115,7 +115,8 @@ These are **not** proven to work yet. Do not treat them as working until they ha
    Meta's documented formats only.
 3. **n8n.** No n8n server was set up (by choice; see `AI-README.md`). Only the signed event sending was tested, and
    only against a stand-in.
-4. **Vercel Cron on a real deployment.** It was tested by calling the address directly.
+4. **The Vercel Schedule on a real deployment.** It was tested by calling the address directly. The `schedules`
+   setting follows Vercel's documentation, but no deployment has used it yet.
 5. **Two-step sign-in with your own phone.** It was tested with codes made by the same standard as Google
    Authenticator and Microsoft Authenticator, and in a browser, but not with a phone app scanning the QR code.
    Try it on staging first, and save the recovery codes before you sign out.
@@ -123,6 +124,25 @@ These are **not** proven to work yet. Do not treat them as working until they ha
 **Fixed since the first report:** large WhatsApp webhooks sent in chunks. The site filter refused them; the
 WhatsApp address now accepts them and stops reading at 512 KB. The existing Razorpay webhook still refuses chunked
 requests, as on the live site; check it on the first real Razorpay payment.
+
+## Review of 19 to 23 December: 11 faults found and fixed
+
+An automatic code review found the first 9. A second automatic review could not run, so the fixes were checked by the
+same developer that wrote them, which found the last 2. No independent person has reviewed this code.
+
+| # | Fault | Now |
+|---|---|---|
+| 1 | Anyone using a signed-in staff session could switch two-step sign-in off without a code | Set-up can't be restarted while it is on |
+| 2 | Invented prices without ₹ ("1299 per sq ft") were sent to customers | They wait for approval |
+| 3 | Two quick messages got two answers; the assistant could answer after staff took over | One answer; nothing sent after a takeover |
+| 4 | No limit on answers to WhatsApp customers, so no limit on the Claude bill | 10 an hour per chat, 120 an hour in all |
+| 5 | Long staff assistant chats lost their memory or crashed | They continue; the assistant sees the last 20 messages |
+| 6 | Approving a booking could delete a lead staff had made, with its notes | Never deleted |
+| 7 | Chats missed at some hours were never answered | Checked every 15 minutes |
+| 8 | A failed WhatsApp booking reminder was lost silently | Staff are told to call |
+| 9 | Long runs could be cut off, and the work was then never retried | Time limit inside the run; up to 3 tries |
+| 10 | A message that arrived while the assistant was writing could be ignored for good | The next answer covers both |
+| 11 | Prices in Hindi or Bengali digits, or like "installation 15000", passed the price check | They wait for approval |
 
 ## Known warning
 

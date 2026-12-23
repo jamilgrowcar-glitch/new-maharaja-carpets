@@ -35,7 +35,8 @@ export default async function AutomationPage() {
   const [s, runs, jobs] = await Promise.all([
     automationSettings(),
     db.agentRun.findMany({ orderBy: { createdAt: "desc" }, take: 25, include: { user: { select: { name: true } } } }),
-    db.automationJob.findMany({ orderBy: { createdAt: "desc" }, take: 15 }),
+    // Answered chats are listed under "Recent assistant runs"; here only the ones that failed.
+    db.automationJob.findMany({ where: { OR: [{ kind: { not: "answer_chat" } }, { status: "failed" }] }, orderBy: { createdAt: "desc" }, take: 15 }),
   ]);
   const i = integrationStatus();
 
@@ -69,7 +70,7 @@ export default async function AutomationPage() {
             <Status ok={i.whatsapp} label="WhatsApp sending" need="WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID from Meta" />
             <Status ok={i.whatsappWebhook} label="WhatsApp receiving" need="WHATSAPP_VERIFY_TOKEN and WHATSAPP_APP_SECRET" />
             <Status ok={i.email} label="Email" need="SMTP settings" />
-            <Status ok={i.cron} label="Daily automation" need="CRON_SECRET" />
+            <Status ok={i.cron} label="Automation (every 15 minutes)" need="CRON_SECRET" />
             <Status ok={i.n8n} label="n8n events (optional)" need="N8N_WEBHOOK_URL" />
           </ul>
           <dl className="mt-3 space-y-2 text-sm">
@@ -85,8 +86,8 @@ export default async function AutomationPage() {
             <textarea id="tc-text" name="text" rows={3} required maxLength={2000} placeholder="Do you have carpet tiles for an office of 1,500 sq ft in Kolkata?" className="input w-full" />
             <button type="submit" className="btn btn-outline btn-sm">Send test message</button>
           </ActionForm>
-          <h3 className="mt-6 text-base font-semibold">Run the daily automations now</h3>
-          <p className="text-sm text-stone">Plans follow-ups, sends due reminders, expires old approvals. Safe to run twice: nothing is done twice.</p>
+          <h3 className="mt-6 text-base font-semibold">Run the automations now</h3>
+          <p className="text-sm text-stone">Plans follow-ups, sends due reminders, expires old approvals. Safe to run twice: nothing is done twice. Follow-up planning and booking reminders only run between 9 am and 9 pm.</p>
           <ActionForm action={runAutomationNowAction} className="mt-2"><button type="submit" className="btn btn-outline btn-sm">Run now</button></ActionForm>
         </section>
       </div>

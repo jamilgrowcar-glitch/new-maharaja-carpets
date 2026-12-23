@@ -41,7 +41,8 @@ and marks the database as the AI copy.
 2. Set **Root Directory** to `maharaja-carpet-ai`. This is what keeps it apart from the live site.
 3. Import `.env.online` under Environment Variables, as in `VERCEL-GUIDE.md`. Set `NEXT_PUBLIC_SITE_URL` to the new
    project's address.
-4. Deploy. The daily automation (`vercel.json`, 09:00 India time) is set up by itself.
+4. Deploy. The automation (`vercel.json`, a Vercel Schedule every 15 minutes) is set up by itself. If Vercel
+   refuses the `schedules` part of `vercel.json`, the feature is not available on that account yet: tell the developer.
 
 ### 5. Staging first
 For the first weeks, use the copy as staging. Give its address only to staff, and keep:

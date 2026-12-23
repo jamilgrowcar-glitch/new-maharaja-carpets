@@ -12,6 +12,7 @@ const code = (fd: FormData) => String(fd.get("code") ?? "").slice(0, 20);
 
 export async function startMfaSetupAction() {
   const me = await requireStaff();
+  // Does nothing while two-step sign-in is on (it is turned off only with a code).
   await beginSetup(me.id);
   revalidatePath("/admin/account");
 }

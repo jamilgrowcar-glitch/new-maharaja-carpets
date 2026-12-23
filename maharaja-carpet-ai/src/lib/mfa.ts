@@ -11,11 +11,25 @@ export async function mfaEnabled(userId: number) {
   return Boolean((await db.staffMfa.findUnique({ where: { userId }, select: { enabledAt: true } }))?.enabledAt);
 }
 
-/** Starts (or restarts) set-up: a new key, not used for sign-in until a code from the app is accepted. */
+/**
+ * Starts (or restarts) set-up: a new key, not used for sign-in until a code from the app is accepted.
+ * Refused (null) while two-step sign-in is on: turning it off needs a code (disableMfaAction), and starting set-up
+ * again must not be a way around that.
+ */
 export async function beginSetup(userId: number) {
   const secret = newSecret();
-  await db.staffMfa.upsert({ where: { userId }, create: { userId, secret }, update: { secret, enabledAt: null, lastStep: 0, recoveryCodes: "", pendingHash: null, pendingUntil: null } });
-  return secret;
+  const row = await db.staffMfa.findUnique({ where: { userId }, select: { enabledAt: true } });
+  if (row?.enabledAt) return null;
+  if (!row) {
+    try {
+      await db.staffMfa.create({ data: { userId, secret } });
+      return secret;
+    } catch {
+      return null; // made at the same moment by another request
+    }
+  }
+  const reset = await db.staffMfa.updateMany({ where: { userId, enabledAt: null }, data: { secret, lastStep: 0, recoveryCodes: "", pendingHash: null, pendingUntil: null } });
+  return reset.count === 1 ? secret : null;
 }
 
 /** Finishes set-up with a code from the app. Returns the recovery codes (shown once), or null for a wrong code. */

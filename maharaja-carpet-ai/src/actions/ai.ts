@@ -43,21 +43,42 @@ export async function decideApprovalAction(_p: AiState, fd: FormData): Promise<A
 
 // ── Assistant ─────────────────────────────────────────────────
 
-const history = z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(8000) })).max(20);
+/** What the page sends back: the whole conversation so far, as shown. Claude gets only the last part of it. */
+const history = z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(100_000) })).max(400);
+/** Messages Claude sees, and how much of each older one. */
+const CONTEXT_MESSAGES = 20;
+const CONTEXT_CHARS = 8000;
+
+function readHistory(raw: string) {
+  try {
+    const parsed = history.safeParse(JSON.parse(raw || "[]"));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The last messages, starting with a question, older answers shortened. */
+function forClaude(turns: { role: "user" | "assistant"; content: string }[]) {
+  const recent = turns.slice(-CONTEXT_MESSAGES);
+  while (recent[0]?.role === "assistant") recent.shift();
+  return recent.map((m, i) => (i === recent.length - 1 ? m : { ...m, content: m.content.slice(0, CONTEXT_CHARS) }));
+}
 export type AssistantState = { ok?: boolean; message?: string; history: { role: "user" | "assistant"; content: string }[]; note?: string } | null;
 
 export async function askAssistantAction(prev: AssistantState, fd: FormData): Promise<AssistantState> {
   const staff = await requireStaff("ai.assistant");
   const agentName = str(fd.get("agent"), 40) as AgentName;
   const agent = AGENTS[agentName];
-  const past = history.safeParse(JSON.parse(str(fd.get("history"), 100_000) || "[]"));
-  const kept = past.success ? past.data : [];
+  const past = readHistory(String(fd.get("history") ?? ""));
+  if (past === null) return { message: "This conversation is too long to continue. Start a new conversation.", history: [] };
+  const kept = past;
   if (!agent || agent.audience !== "staff") return { message: "Choose an assistant.", history: kept };
   const question = str(fd.get("question"), 4000);
   if (!question) return { message: "Type a question.", history: kept };
   if (!(await withinAiLimit(staff.id))) return { message: `You have used the assistant ${AI_RUNS_PER_HOUR} times in the last hour. Please wait a little.`, history: kept };
   const turns = [...kept, { role: "user" as const, content: question }];
-  const r = await runAgent({ agent: agent.name, messages: turns, trigger: "admin", staff });
+  const r = await runAgent({ agent: agent.name, messages: forClaude(turns), trigger: "admin", staff });
   if (r.status !== "ok") return { message: r.error ?? "The assistant could not answer.", history: kept };
   revalidatePath("/admin/ai", "layout");
   return { ok: true, history: [...turns, { role: "assistant", content: r.text }], note: r.ctx.approvals.length ? `${r.ctx.approvals.length} request(s) added to the approval queue.` : undefined };
@@ -79,6 +100,7 @@ export async function testChatAction(_p: AiState, fd: FormData): Promise<AiState
     waiting_for_staff: "This chat is with staff; the assistant stays quiet. Give it back to the assistant in the chat.",
     assistant_off: "The assistant is switched off or the Claude key is not set.",
     assistant_failed: "The assistant could not answer. See Recent assistant runs below.",
+    already_answering: "The assistant is already answering this chat.",
   };
   return { ok: !["assistant_off", "assistant_failed"].includes(String(r.outcome)), message: said[String(r.outcome)] ?? "Saved." };
 }

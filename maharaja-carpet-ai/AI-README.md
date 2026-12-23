@@ -11,7 +11,7 @@ and its database were not touched.
 | Owner dashboard | Waiting approvals, new leads, follow-ups due, chats waiting, lead stages, where leads come from, AI use | Super Admin, Administrator, Sales Manager |
 | Approvals | Everything the AI prepared that needs the owner: approve or reject, with a note | Decide: Super Admin only. View: dashboard roles |
 | Leads (CRM) | Every enquiry in one list: website quote requests and bookings are added by themselves, WhatsApp chats too, phone and walk-ins by hand. Search, filters, stages, assignment, notes, AI score | Sales and Service roles |
-| Follow-ups | Calls and messages due, planned by staff or by the daily automation for quiet leads | Sales and Service roles |
+| Follow-ups | Calls and messages due, planned by staff or by the automation for quiet leads | Sales and Service roles |
 | Chats | WhatsApp conversations: read, reply, take over from the assistant, give back, close | Sales and Service roles (reply: Sales) |
 | AI assistants | Chat with 9 staff assistants: sales, quotation, bookings, follow-ups, marketing, inventory, reporting, management, lead scoring | Super Admin, Administrator, Sales Manager, Sales Staff |
 | Complaints | Numbered complaints (CMP-100001…), severity, who handles it, what was done | Service Manager, Sales Manager, Administrator |
@@ -51,13 +51,17 @@ This system does not move money or post on social media by itself. That is on pu
 - **Additive migration** (`prisma/migrations/20261218100000_ai_business_centre`). It only adds 11 tables and new role
   permissions; nothing existing is changed. Row-level security is on for every new table. There is a tested undo
   script: `prisma/rollback/20261218100000_ai_business_centre.down.sql`.
-- **The WhatsApp webhook** accepts only messages signed with your Meta app secret. The daily automation address
+- **The WhatsApp webhook** accepts only messages signed with your Meta app secret. The automation address
   accepts only the secret Vercel sends.
 - **A chat goes to a person** when the customer writes complaint, refund, legal, police or consumer court words
   (English, Hindi, Bengali), or any word you add.
 - **Every action** checks permission again on the server and is written to the Activity log.
-- **Limits on use.** Each staff member can run the assistants at most 60 times an hour, and every AI run is logged
-  with its token count.
+- **Limits on use.** Each staff member can run the assistants at most 60 times an hour. On WhatsApp the assistant
+  answers one chat at most 10 times an hour (then staff take over) and all chats together at most 120 times an hour,
+  so a flood of messages can't run up the Claude bill. Every AI run is logged with its token count.
+- **Prices.** A reply with a price that is not in the shop data waits for approval, with or without ₹ and also in
+  Hindi or Bengali digits. Not caught: a price written only in words ("fifteen thousand"), or a bare number under 100
+  with no price word near it. That is one reason to keep automatic replies off at first.
 - **Keys** live only in the hosting settings. The admin shows “set up / not set up”, never a key.
 
 ## Choices made for you (and why)
@@ -65,9 +69,11 @@ This system does not move money or post on social media by itself. That is on pu
 - **Claude only, no OpenAI.** A second AI vendor means a second bill, a second set of keys and twice the testing, for
   no gain here. Model: Claude Opus 5.5 (change with `AI_MODEL`).
 - **No n8n server.** The automations you need (follow-ups for quiet leads, booking reminders, expiring old
-  approvals, answering missed chats) run inside the site, once a day through Vercel Cron. If you later want n8n, set
+  approvals, answering missed chats) run inside the site, every 15 minutes through a
+  Vercel Schedule. If you later want n8n, set
   `N8N_WEBHOOK_URL`: every event is sent there, signed.
-- **Daily, not hourly.** Vercel's free (Hobby) plan allows only daily cron jobs.
+- **Every 15 minutes, but quiet at night.** Vercel's free (Hobby) plan allows Schedules every 15 minutes (its older
+  Cron Jobs only once a day). Booking reminders and follow-up planning happen only between 9 am and 9 pm India time.
 
 ## Two-step sign-in
 

@@ -153,6 +153,16 @@ describe("two-step sign-in", () => {
     expect((await outcome(() => resetStaffMfaAction(null, form({ userId: String(ids.owner) })))).to).toBe("/admin?denied=1");
   });
 
+  it("cannot be turned off by starting set-up again (only with a code)", async () => {
+    await as("owner");
+    const before = await db.staffMfa.findUniqueOrThrow({ where: { userId: ids.owner } });
+    expect(before.enabledAt).not.toBeNull();
+    await startMfaSetupAction();
+    const after = await db.staffMfa.findUniqueOrThrow({ where: { userId: ids.owner } });
+    expect(after).toMatchObject({ enabledAt: before.enabledAt, secret: before.secret, recoveryCodes: before.recoveryCodes });
+    expect((await passwordStep("owner")).to).toBeUndefined();
+  });
+
   it("can be turned off by its owner with a recovery code", async () => {
     await as("owner");
     expect((await disableMfaAction(null, form({ code: "000000" })))?.ok).toBeFalsy();

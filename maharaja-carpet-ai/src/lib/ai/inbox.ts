@@ -9,6 +9,7 @@ import { findOrCreateLead } from "@/lib/ai/leads";
 import { notify } from "@/lib/ai/notify";
 import { insideWindow, languageOf, ungroundedAmounts, wantsHuman, type Lang } from "@/lib/ai/grounding";
 import { sendText } from "@/lib/ai/whatsapp-cloud";
+import { claimJob, finishJob, runOnce } from "@/lib/ai/jobs";
 import { createBooking, setBookingStatus } from "@/lib/bookings";
 
 /**
@@ -24,6 +25,9 @@ import { createBooking, setBookingStatus } from "@/lib/bookings";
  */
 
 const HISTORY = 20;
+/** Against message floods and runaway Claude bills: answers per WhatsApp chat, and for all WhatsApp chats, per hour. */
+export const CHAT_ANSWERS_PER_HOUR = 10;
+export const ALL_CHAT_ANSWERS_PER_HOUR = 120;
 
 export type Incoming = { channel: "whatsapp" | "test"; from: string; name?: string; text: string; externalId?: string; at?: Date };
 
@@ -79,8 +83,49 @@ export async function unansweredChats(olderThanMs = 5 * 60_000) {
   return out;
 }
 
-/** Lets the customer support agent answer the latest customer messages in a chat. */
+/**
+ * Lets the customer support agent answer the latest customer messages in a chat.
+ * Only one answer is made for the same latest message, even when several webhook deliveries or the automation run ask
+ * at once: the first to claim it answers, the others return "already_answering".
+ */
 export async function answer(conversationId: number) {
+  const conv = await db.conversation.findUniqueOrThrow({ where: { id: conversationId } });
+  if (conv.mode !== "ai") return "not_ai" as const;
+  const lastIn = await db.message.findFirst({ where: { conversationId, direction: "in" }, orderBy: { id: "desc" }, select: { id: true } });
+  if (!lastIn) return "nothing_to_answer" as const;
+
+  if (conv.channel === "whatsapp") {
+    const hourAgo = new Date(Date.now() - 3600_000);
+    const [thisChat, allChats] = await Promise.all([
+      db.agentRun.count({ where: { agent: "customer_support", relatedType: "Conversation", relatedId: String(conversationId), createdAt: { gte: hourAgo } } }),
+      db.agentRun.count({ where: { agent: "customer_support", trigger: "whatsapp", createdAt: { gte: hourAgo } } }),
+    ]);
+    if (thisChat >= CHAT_ANSWERS_PER_HOUR) {
+      await handOver(conversationId, `The assistant answered this chat ${CHAT_ANSWERS_PER_HOUR} times in the last hour and has stopped for it. Please reply yourself.`);
+      return "handed_over" as const;
+    }
+    if (allChats >= ALL_CHAT_ANSWERS_PER_HOUR) {
+      await runOnce("ai_busy", `ai_busy:${new Date().toISOString().slice(0, 13)}`, async () => {
+        await notify("inbox.view", { kind: "message", title: "The assistant has paused for this hour", body: `It answered ${ALL_CHAT_ANSWERS_PER_HOUR} WhatsApp messages in the last hour, the safety limit. Chats waiting now are answered later, or reply yourself.`, href: "/admin/ai/inbox" });
+        return "notified";
+      });
+      return "assistant_busy" as const;
+    }
+  }
+
+  const key = `answer:${conversationId}:${lastIn.id}`;
+  if (!(await claimJob("answer_chat", key))) return "already_answering" as const;
+  try {
+    const outcome = await answerNow(conversationId);
+    await finishJob(key, outcome === "assistant_failed" ? { ok: false, error: "The assistant could not answer." } : { ok: true, result: outcome });
+    return outcome;
+  } catch (e) {
+    await finishJob(key, { ok: false, error: (e as Error).message });
+    throw e;
+  }
+}
+
+async function answerNow(conversationId: number) {
   const settings = await automationSettings();
   const conv = await db.conversation.findUniqueOrThrow({ where: { id: conversationId } });
   const recent = (await db.message.findMany({ where: { conversationId, direction: { in: ["in", "out"] }, status: { in: ["received", "sent"] } }, orderBy: { id: "desc" }, take: HISTORY })).reverse();
@@ -100,7 +145,15 @@ export async function answer(conversationId: number) {
     await notify("inbox.view", { kind: "message", title: `Customer waiting: ${conv.customerName || conv.externalId}`, body: run.status === "disabled" ? "The assistant is off. Please reply yourself." : `The assistant could not answer: ${run.error}`, href: `/admin/ai/inbox/${conversationId}` });
     return run.status === "disabled" ? ("assistant_off" as const) : ("assistant_failed" as const);
   }
-  if (run.ctx.handover) {
+  // The customer wrote again meanwhile: this answer is out of date. The newer message has its own answer coming (or the
+  // automation run makes it), and that one covers both. Sending this one would also make the newer one look answered.
+  // An answer that already asked for an approval or a handover is kept, so that is not done twice.
+  const newer = await db.message.count({ where: { conversationId, direction: "in", id: { gt: recent.at(-1)!.id } } });
+  if (newer && !run.ctx.approvals.length && !run.ctx.handover) return "newer_message" as const;
+
+  // Staff may have taken the chat over while the assistant was writing; then its answer is not sent on its own.
+  const takenOver = (await db.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { mode: true } })).mode !== "ai";
+  if (run.ctx.handover && !takenOver) {
     await handOver(conversationId, run.ctx.handover);
     // The polite "a team member will reply" text is still checked like any other reply below.
   }
@@ -108,6 +161,7 @@ export async function answer(conversationId: number) {
   const unbacked = ungroundedAmounts(run.text, run.ctx.evidence);
   const reasons = [
     !settings.whatsappAutoReply && conv.channel === "whatsapp" ? "Automatic replies are switched off." : "",
+    takenOver ? "A staff member took over this chat while the assistant was writing." : "",
     unbacked.length ? `It mentions an amount not found in the shop data (${unbacked.map((p) => `₹${p / 100}`).join(", ")}).` : "",
     run.ctx.approvals.length ? "It goes with a request that needs approval." : "",
   ].filter(Boolean);
@@ -168,6 +222,8 @@ export async function rejectDraft(p: Record<string, unknown>) {
 export async function executeApprovedBooking(p: Record<string, unknown>, staff: StaffUser) {
   const s = (k: string) => String(p[k] ?? "");
   try {
+    // Leads made from here on were made by this booking (createBooking links its booking to a lead).
+    const newestBefore = (await db.lead.findFirst({ orderBy: { id: "desc" }, select: { id: true } }))?.id ?? 0;
     const booking = await createBooking({
       serviceId: Number(p.serviceId),
       date: s("date"),
@@ -181,10 +237,15 @@ export async function executeApprovedBooking(p: Record<string, unknown>, staff: 
     });
     await setBookingStatus(booking.id, "confirmed", { staffId: staff.id, note: "Confirmed by the owner from the AI approval queue." });
     if (p.leadId) {
-      // The booking itself made a lead (it can't know the chat's one); the chat's lead keeps the booking instead.
-      const made = await db.lead.findUnique({ where: { bookingId: booking.id } });
-      if (made && made.id !== Number(p.leadId) && !made.quoteRequestId) await db.lead.delete({ where: { id: made.id } });
-      await db.lead.updateMany({ where: { id: Number(p.leadId), bookingId: null }, data: { bookingId: booking.id } });
+      const chatLead = Number(p.leadId);
+      const linked = await db.lead.findUnique({ where: { bookingId: booking.id } });
+      if (linked && linked.id !== chatLead && linked.id > newestBefore) {
+        // The booking made a new lead of its own (it can't know the chat's one): the chat's lead keeps the booking.
+        await db.lead.delete({ where: { id: linked.id } });
+      }
+      // If the booking joined another open lead of this customer (one staff made, say), that lead keeps it and nothing
+      // is deleted.
+      if (!linked || linked.id > newestBefore) await db.lead.updateMany({ where: { id: chatLead, bookingId: null }, data: { bookingId: booking.id } });
     }
     let told = "";
     if (p.conversationId) {

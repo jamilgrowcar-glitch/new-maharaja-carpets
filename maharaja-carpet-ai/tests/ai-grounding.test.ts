@@ -40,6 +40,28 @@ describe("rupee amounts", () => {
     expect(ungroundedAmounts("Carpet tiles cost ₹1,299, or ₹1,100 for you.", evidence)).toEqual([110000]);
     expect(ungroundedAmounts("It costs about Rs 500.", [])).toEqual([50000]);
   });
+  it("also catches prices written without ₹ in a reply, but not sizes or counts", () => {
+    const evidence = [JSON.stringify([{ name: "Wall-to-wall carpet", rate: "₹55 per sq ft before GST" }])];
+    // Made up, no rupee sign: still caught, so the reply waits for approval.
+    expect(ungroundedAmounts("Wall-to-wall carpet costs 1299 per sq ft, installation 15000 extra.", evidence)).toEqual([129900, 1500000]);
+    expect(ungroundedAmounts("The price is 15000 for the whole room.", evidence)).toEqual([1500000]);
+    expect(ungroundedAmounts("कीमत 800 प्रति वर्ग फुट", evidence)).toEqual([80000]);
+    expect(ungroundedAmounts("দাম 700 প্রতি স্কয়ার ফুট", evidence)).toEqual([70000]);
+    // No price word near it, Hindi or Bengali digits, and round words are caught too.
+    expect(ungroundedAmounts("Installation 15000 extra.", evidence)).toEqual([1500000]);
+    expect(ungroundedAmounts("दाम ₹१,२९९ है", evidence)).toEqual([129900]);
+    expect(ungroundedAmounts("দাম ৳ নয়, ₹৮০০", evidence)).toEqual([80000]);
+    expect(ungroundedAmounts("Around 15 thousand for the room.", evidence)).toEqual([1500000]);
+    expect(ungroundedAmounts("₹५५ प्रति वर्ग फुट", evidence)).toEqual([]);
+    // A number the customer or the model brought up is not backed by the shop's phone number or stock.
+    const shop = [JSON.stringify({ phone: "+91 98304 41961", stock: 250, nextVisit: "2026-12-20" })];
+    expect(ungroundedAmounts("Call 98304-41961. We have 250 in stock. Visit on 20 December 2026.", shop)).toEqual([]);
+    expect(ungroundedAmounts("Yes, 961 is fine for you.", shop)).toEqual([96100]);
+    // Backed by the shop data: fine without the sign too.
+    expect(ungroundedAmounts("It is 55 per sq ft plus GST.", evidence)).toEqual([]);
+    // Sizes, rooms, dates and times are not prices.
+    expect(ungroundedAmounts("For a 12 x 10 ft room (120 sq ft), we can come on 20 Dec at 10 am. 2 rooms take 3 hours.", evidence)).toEqual([]);
+  });
 });
 
 describe("WhatsApp rules", () => {

@@ -2,7 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { runAutomation } from "@/lib/ai/automation";
 
 /**
- * Runs the automation engine once. Vercel Cron calls it with "Authorization: Bearer <CRON_SECRET>" (vercel.json).
+ * Runs the automation engine once. A Vercel Schedule (vercel.json, every 15 minutes) calls it with
+ * "Authorization: Bearer <CRON_SECRET>".
  * Without CRON_SECRET set, nobody can call it.
  */
 export const maxDuration = 300;
