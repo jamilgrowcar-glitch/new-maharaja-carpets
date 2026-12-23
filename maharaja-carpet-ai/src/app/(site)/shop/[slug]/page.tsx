@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { WhatsAppFloat } from "@/components/layout/WhatsAppFloat";
 import { ContactOptions } from "@/components/ui/ContactOptions";
+import { CategoryTiles } from "@/components/shop/CategoryTiles";
 import { ProductListing } from "@/components/shop/ProductListing";
 import { db } from "@/lib/db";
 import { categoryWithDescendants, listProducts } from "@/lib/catalog";
@@ -55,19 +56,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <WhatsAppFloat topic="range" about={category.name} />
       <PageHeader title={category.name} intro={category.description || undefined} crumbs={crumbs} />
 
-      {category.children.length > 0 && (
-        <nav aria-label={`${category.name} ranges`} className="border-b border-ivory-deep bg-white">
-          <ul className="container-site flex gap-2 overflow-x-auto py-4 [scrollbar-width:thin]">
-            {category.children.map((c) => (
-              <li key={c.slug} className="shrink-0">
-                <Link href={`/shop/${c.slug}`} className="inline-flex min-h-10 items-center rounded-pill border border-ivory-deep px-4 text-[0.9rem] hover:border-forest hover:text-forest">
-                  {c.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+      {category.children.length > 0 && <CategoryTiles label={`${category.name} ranges`} items={category.children} />}
 
       <div className="container-site py-10">
         <ProductListing
