@@ -1,15 +1,15 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { ProductPhoto } from "@/components/ui/ProductPhoto";
 
 export type Material = { label: string; href: string; room: { src: string; alt: string }; sample: string };
 
-/** Large room photo with a tray of material samples. Touching a sample shows a room with that material. */
+/** Large room drawing with a tray of material samples. Touching a sample shows a room with that material. */
 export function MaterialStage({ materials }: { materials: Material[] }) {
   const [active, setActive] = useState(0);
-  // Room photos are loaded when their sample is touched, not all at once.
+  // Room drawings are loaded when their sample is touched, not all at once.
   const [seen, setSeen] = useState([0]);
   const now = materials[active];
   if (!now) return null;
@@ -18,7 +18,7 @@ export function MaterialStage({ materials }: { materials: Material[] }) {
       <div className="stage-rooms">
         {materials.map((m, i) =>
           seen.includes(i) ? (
-            <Image key={m.label} src={m.room.src} alt={i === active ? m.room.alt : ""} aria-hidden={i !== active} fill sizes="100vw" preload={i === 0} className={`object-cover ${i === active ? "opacity-100" : "opacity-0"}`} />
+            <ProductPhoto key={m.label} src={m.room.src} alt={i === active ? m.room.alt : ""} sizes="100vw" preload={i === 0} className={i === active ? "opacity-100" : "opacity-0"} />
           ) : null,
         )}
       </div>
@@ -39,7 +39,7 @@ export function MaterialStage({ materials }: { materials: Material[] }) {
                 setSeen((s) => (s.includes(i) ? s : [...s, i]));
               }}
             >
-              <Image src={m.sample} alt="" fill sizes="96px" className="object-cover" />
+              <ProductPhoto src={m.sample} alt="" sizes="96px" />
             </button>
           ))}
         </div>

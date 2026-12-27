@@ -5,9 +5,9 @@
  */
 export const DESIGNS = [
   { id: "classic", name: "Classic green", look: "Green, ivory and gold with line drawings.", best: "The design you started with.", themeColor: "#1f392a" },
-  { id: "royal", name: "Royal carpet", look: "Deep red, navy and gold, with a woven carpet border and arched photos.", best: "A rich, traditional look.", themeColor: "#7c1729" },
-  { id: "showroom", name: "Bright showroom", look: "White and orange, round category photos and a room photo you can click.", best: "Selling products quickly.", themeColor: "#ffffff" },
-  { id: "gallery", name: "Quiet gallery", look: "Light grey, thin lettering and very large photos. Material samples change the room.", best: "A calm, high-end interiors feel.", themeColor: "#ecedeb" },
+  { id: "royal", name: "Royal carpet", look: "Deep red, navy and gold, with a woven carpet border and arched pictures.", best: "A rich, traditional look.", themeColor: "#7c1729" },
+  { id: "showroom", name: "Bright showroom", look: "White and orange, round category pictures and a room you can click.", best: "Selling products quickly.", themeColor: "#ffffff" },
+  { id: "gallery", name: "Quiet gallery", look: "Light grey, thin lettering and very large pictures. Material samples change the room.", best: "A calm, high-end interiors feel.", themeColor: "#ecedeb" },
   { id: "tiles", name: "Colour tiles", look: "Bold blue, yellow, pink and green blocks, laid like carpet tiles.", best: "Showing every service at once.", themeColor: "#2b2f86" },
   { id: "cinema", name: "Cinematic carpet", look: "Night blue and saffron. A 3D carpet unrolls while you scroll, until the sun comes in.", best: "A luxury film about carpets.", themeColor: "#101e2c", film: true },
   { id: "build", name: "Room that builds itself", look: "Pale blue, peacock green and coral. Floor, blinds, carpet and furniture fly in and make a room.", best: "Showing how you do the whole job.", themeColor: "#e6eff0", film: true },

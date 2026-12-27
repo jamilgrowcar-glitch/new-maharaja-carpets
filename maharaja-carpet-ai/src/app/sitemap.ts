@@ -6,6 +6,7 @@ import { POLICIES, SEO_PAGES } from "@/lib/content-defs";
 import { collections } from "@/lib/navigation";
 import { getSiteSettings } from "@/lib/settings";
 import { getLiveCampaigns } from "@/lib/campaigns";
+import { FOR_SALE } from "@/lib/for-sale";
 
 // Built fresh from the database so new products appear without rebuilding the site.
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteAddress();
   const [t, products, categories, services, projects, campaigns] = await Promise.all([
     getContent(),
-    db.product.findMany({ where: { isPublished: true, isDemo: false }, select: { slug: true, updatedAt: true } }),
+    db.product.findMany({ where: FOR_SALE, select: { slug: true, updatedAt: true } }),
     db.category.findMany({ where: { isActive: true, OR: [{ parentId: null }, { parent: { isActive: true } }] }, select: { slug: true, updatedAt: true } }),
     db.serviceCategory.findMany({ where: { isActive: true }, select: { slug: true, updatedAt: true } }),
     db.project.findMany({ where: { isPublished: true }, select: { slug: true, updatedAt: true } }),

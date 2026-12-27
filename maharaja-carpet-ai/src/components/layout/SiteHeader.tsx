@@ -13,6 +13,7 @@ import { formatIndianPhone, whatsappLink } from "@/lib/whatsapp";
 import { cartLineCount } from "@/lib/cart";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { db } from "@/lib/db";
+import { FOR_SALE } from "@/lib/for-sale";
 
 const iconBtn =
   "grid size-11 place-items-center rounded-full text-forest-deep transition-colors hover:bg-ivory-deep hover:text-forest";
@@ -28,7 +29,7 @@ export async function SiteHeader() {
     getLiveCampaigns(),
   ]);
   const barCampaigns = campaigns.filter((c) => c.showInBar).map((c) => ({ id: c.id, message: c.title, linkUrl: `/offers/${c.slug}` }));
-  const wishCount = customer ? await db.wishlistItem.count({ where: { userId: customer.id, product: { isPublished: true } } }) : 0;
+  const wishCount = customer ? await db.wishlistItem.count({ where: { userId: customer.id, product: FOR_SALE } }) : 0;
   const nav = buildNav(categories, services);
   const wa = whatsappLink(settings);
   const phone = settings.phone ? formatIndianPhone(settings.phone) : "";

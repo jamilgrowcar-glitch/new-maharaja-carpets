@@ -58,7 +58,7 @@ export default async function CartPage() {
                     <Link href={`/product/${l.slug}`} className="hover:text-forest">{l.name}</Link>
                   </h3>
                   {l.variantName && <p className="text-sm text-stone">{l.variantName}</p>}
-                  <p className="text-xs text-stone">SKU {l.sku}{l.isDemo ? " (demo listing)" : ""}</p>
+                  <p className="text-xs text-stone">SKU {l.sku}</p>
                   <p className="mt-1 text-sm">
                     {formatINR(l.unitPrice)}{perUnit(l.unit)}
                     {l.onSale && l.regularPrice != null && <s className="ml-2 text-stone">{formatINR(l.regularPrice)}</s>}

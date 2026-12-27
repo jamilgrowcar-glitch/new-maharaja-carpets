@@ -50,8 +50,6 @@ export async function firstSetup() {
     if (made.rowCount !== 1) throw new Error("the admin account was not made.");
     // Google stays out until you allow it in Admin > SEO.
     await c.query('update "SiteSetting" set "allowIndexing" = false');
-    say("adding the demo products (marked as demo)");
-    if (!run("seed-demo.ts") || !run("demo-photos.ts")) say("NOTE: not every demo product could be added. The site works without them.");
     return "done";
   } finally {
     await c.end().catch(() => {});

@@ -6,6 +6,7 @@ import { cardSelect } from "@/lib/catalog";
 import { couponTerms, couponWorth, isLive } from "@/lib/coupon-rules";
 import { withSubcategories } from "@/lib/coupons";
 import { db } from "@/lib/db";
+import { FOR_SALE } from "@/lib/for-sale";
 
 /** Today's date in India, "YYYY-MM-DD". Campaigns start and end at midnight India time. */
 export const todayIN = () => istParts(new Date()).ymd;
@@ -13,7 +14,7 @@ export const todayIN = () => istParts(new Date()).ymd;
 const include = {
   products: { select: { id: true, name: true } },
   categories: { select: { id: true, name: true, slug: true } },
-  coupon: { include: { products: { select: { id: true, name: true } }, categories: { select: { id: true, name: true } } } },
+  coupon: { include: { products: { select: { id: true, name: true, isDemo: true } }, categories: { select: { id: true, name: true } } } },
 } satisfies Prisma.CampaignInclude;
 
 export type CampaignView = Prisma.CampaignGetPayload<{ include: typeof include }>;
@@ -36,7 +37,7 @@ export type PublicCode = { code: string; worth: string; description: string; ter
 export function publicCode(c: CampaignView): PublicCode | null {
   const k = c.coupon;
   if (!k || !k.isActive || !isLive(k, todayIN())) return null;
-  const covers = [...k.categories.map((x) => x.name), ...k.products.map((x) => x.name)];
+  const covers = [...k.categories.map((x) => x.name), ...k.products.filter((x) => !x.isDemo).map((x) => x.name)];
   return { code: k.code, worth: couponWorth(k), description: k.description, terms: couponTerms(k, covers.length > 6 ? [...covers.slice(0, 5), `and ${covers.length - 5} more`] : covers) };
 }
 
@@ -47,7 +48,7 @@ export async function campaignProducts(c: CampaignView, take = 24) {
   if (!from) return [];
   const categoryIds = [...(await withSubcategories(db, from.categories.map((x) => x.id)))];
   return db.product.findMany({
-    where: { isPublished: true, OR: [{ id: { in: from.products.map((x) => x.id) } }, { categoryId: { in: categoryIds } }] },
+    where: { ...FOR_SALE, OR: [{ id: { in: from.products.map((x) => x.id) } }, { categoryId: { in: categoryIds } }] },
     orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
     take,
     select: cardSelect,

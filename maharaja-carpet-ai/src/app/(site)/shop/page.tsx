@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { pageMeta } from "@/lib/content";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CategoryTiles } from "@/components/shop/CategoryTiles";
@@ -33,7 +34,7 @@ export default async function ShopPage({ searchParams }: Props) {
       />
 
       <div className="container-site py-10">
-        <ProductListing basePath="/shop" filters={filters} result={result} />
+        <ProductListing basePath="/shop" filters={filters} result={result} emptyAction={<Link href="/request-a-quote" className="btn btn-primary">Request a quotation</Link>} />
       </div>
     </>
   );

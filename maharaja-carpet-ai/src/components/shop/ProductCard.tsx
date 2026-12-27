@@ -24,7 +24,6 @@ export function ProductCard({ product: p, priority = false }: { product: Product
           <ProductPhoto src={second.url} alt="" sizes={CARD_SIZES} className="opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         )}
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
-          {p.isDemo && <span className="rounded-pill bg-charcoal/85 px-2.5 py-1 text-[0.72rem] font-semibold text-white">Demo listing</span>}
           {own.onSale && !from && <span className="rounded-pill bg-gold px-2.5 py-1 text-[0.72rem] font-semibold text-on-gold">Sale</span>}
         </div>
       </div>

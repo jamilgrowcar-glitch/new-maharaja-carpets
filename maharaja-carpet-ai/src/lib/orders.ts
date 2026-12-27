@@ -120,7 +120,7 @@ export async function placeOrder(input: PlaceOrderInput) {
   const lines = items.map((it) => {
     const p = it.product;
     const label = `“${p.name}${it.variant ? ` (${it.variant.name})` : ""}”`;
-    if (!p.isPublished || p.priceType !== "fixed") throw new CheckoutError(`${label} can no longer be bought online. Please remove it from your cart.`);
+    if (!p.isPublished || p.isDemo || p.priceType !== "fixed") throw new CheckoutError(`${label} can no longer be bought online. Please remove it from your cart.`);
     if (p.variants.length > 0 && (!it.variant || !it.variant.isActive)) throw new CheckoutError(`Please choose an available option for ${label}.`);
     const price = it.variant ? variantPrice(p, it.variant) : effectivePrice(p);
     if (price.current == null || price.current <= 0) throw new CheckoutError(`${label} has no price. Please remove it from your cart.`);

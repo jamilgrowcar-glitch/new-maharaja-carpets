@@ -11,6 +11,7 @@ import { createApproval } from "@/lib/ai/approvals";
 import { findOrCreateLead, scheduleFollowUp, LEAD_STATUS } from "@/lib/ai/leads";
 import { notify } from "@/lib/ai/notify";
 import { newEditor, saveDraft } from "@/lib/quotation/server";
+import { FOR_SALE } from "@/lib/for-sale";
 
 /**
  * The only ways an agent can see or touch the business. Reading tools return the shop's own data. Tools that would
@@ -70,7 +71,7 @@ export const TOOLS: Tool[] = [
     schema: { query: z.string().min(1).max(120), limit: z.number().int().min(1).max(10).default(5) },
     run: async ({ query, limit }) => {
       const rows = await db.product.findMany({
-        where: { isPublished: true, ...anyWord(query, ["name", "shortDescription", "material"]) },
+        where: { ...FOR_SALE, ...anyWord(query, ["name", "shortDescription", "material"]) },
         include: { category: { select: { name: true } } },
         take: limit,
         orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }],
@@ -80,7 +81,6 @@ export const TOOLS: Tool[] = [
         category: p.category.name,
         price: p.priceType === "fixed" && p.displayPricePaise != null ? `${formatINR(p.displayPricePaise)} per ${p.unit}${p.priceIncludesTax ? " (GST included)" : " + GST"}` : "Price on request: offer a quotation",
         inStock: p.stock > 0,
-        demoListing: p.isDemo,
         url: `/product/${p.slug}`,
       }));
     },
@@ -231,7 +231,7 @@ export const TOOLS: Tool[] = [
     schema: {},
     permission: "products.view",
     run: async () => {
-      const low = await db.$queryRaw<{ name: string; sku: string; stock: number; lowStockThreshold: number }[]>`SELECT "name","sku","stock","lowStockThreshold" FROM "Product" WHERE "isPublished" AND "priceType" = 'fixed' AND "stock" <= "lowStockThreshold" ORDER BY "stock" ASC LIMIT 25`;
+      const low = await db.$queryRaw<{ name: string; sku: string; stock: number; lowStockThreshold: number }[]>`SELECT "name","sku","stock","lowStockThreshold" FROM "Product" WHERE "isPublished" AND NOT "isDemo" AND "priceType" = 'fixed' AND "stock" <= "lowStockThreshold" ORDER BY "stock" ASC LIMIT 25`;
       const best = await db.orderItem.groupBy({ by: ["name"], where: { order: { isTest: false, paymentStatus: "paid", paidAt: { gte: new Date(Date.now() - 30 * 86400_000) } } }, _sum: { quantity: true }, orderBy: { _sum: { quantity: "desc" } }, take: 10 });
       return { lowStock: low, bestSellers30d: best.map((b) => ({ name: b.name, sold: b._sum.quantity ?? 0 })) };
     },

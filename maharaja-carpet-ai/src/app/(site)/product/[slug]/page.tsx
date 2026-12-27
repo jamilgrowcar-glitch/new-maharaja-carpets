@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Info, Ruler, Truck, ShieldCheck } from "lucide-react";
+import { ChevronRight, Ruler, Truck, ShieldCheck } from "lucide-react";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { BuyBox } from "@/components/product/BuyBox";
 import { WhatsAppFloat } from "@/components/layout/WhatsAppFloat";
@@ -25,7 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: `/product/${p.slug}` },
     openGraph: { title: p.name, description: p.shortDescription, images: p.images[0] && !p.images[0].url.endsWith(".svg") ? [p.images[0].url] : [] },
     // Demo listings must not appear in search engines
-    ...(p.isDemo ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -55,7 +54,7 @@ export default async function ProductPage({ params }: Props) {
 
   const price = effectivePrice(product);
   const jsonLd =
-    !product.isDemo && product.priceType === "fixed" && price.current != null
+    product.priceType === "fixed" && price.current != null
       ? {
           "@context": "https://schema.org",
           "@type": "Product",
@@ -93,12 +92,6 @@ export default async function ProductPage({ params }: Props) {
         <ProductGallery images={product.images.map((i) => ({ url: i.url, alt: i.alt }))} name={product.name} />
 
         <div>
-          {product.isDemo && (
-            <p className="mb-5 flex gap-2.5 rounded-card border border-gold/50 bg-white p-4 text-sm text-charcoal">
-              <Info className="mt-0.5 size-4 shrink-0 text-gold-ink" aria-hidden="true" />
-              <span><strong>Demo listing.</strong> This product, its price, specifications and representative photos are examples for testing the shop, not a real offer.</span>
-            </p>
-          )}
           <p className="text-sm text-stone">{product.category.name}</p>
           <h1 className="mt-2 text-4xl md:text-5xl">{product.name}</h1>
           {product.shortDescription && <p className="mt-4 text-lg text-stone">{product.shortDescription}</p>}

@@ -45,7 +45,7 @@ or the new Vercel project's Production Branch must be set to the branch that hol
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Your first admin sign-in (12 or more characters) |
 | `CRON_SECRET` | 32 or more random letters and numbers |
 
-4. **Deploy.** The first time, it makes the tables, the private file store, categories, services, demo products and your
+4. **Deploy.** The first time, it makes the tables, the private file store, categories, services and your
    admin sign-in by itself (`scripts/first-setup.mjs`). It does this only while there is no staff account.
 5. Open the address. The browser asks for the trial password (any user name). Then go to `/admin` and sign in. You must
    choose a new password straight away. Afterwards delete `ADMIN_PASSWORD` in Vercel.
