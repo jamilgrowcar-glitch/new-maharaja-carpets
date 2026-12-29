@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { guessProjectType, PROJECT_TYPES } from "@/lib/quote-labels";
 import { today } from "@/lib/quotes";
+import { FOR_SALE } from "@/lib/for-sale";
 
 export const generateMetadata = (): Promise<Metadata> => pageMeta("quote");
 
@@ -17,7 +18,7 @@ type Props = { searchParams: Promise<{ product?: string; service?: string; categ
 export default async function RequestQuotePage({ searchParams }: Props) {
   const sp = await searchParams;
   const [product, service, category, customer] = await Promise.all([
-    sp.product ? db.product.findUnique({ where: { slug: sp.product }, select: { slug: true, name: true, category: { select: { slug: true } } } }) : null,
+    sp.product ? db.product.findFirst({ where: { slug: sp.product, ...FOR_SALE }, select: { slug: true, name: true, category: { select: { slug: true } } } }) : null,
     sp.service ? db.service.findUnique({ where: { slug: sp.service }, select: { slug: true, name: true, category: { select: { slug: true } } } }) : null,
     sp.category ? db.category.findUnique({ where: { slug: sp.category }, select: { slug: true, name: true } }) : null,
     getCurrentCustomer(),

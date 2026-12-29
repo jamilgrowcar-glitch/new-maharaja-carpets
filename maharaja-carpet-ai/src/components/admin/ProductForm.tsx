@@ -345,7 +345,7 @@ export function ProductForm({
         <div className="space-y-6 lg:sticky lg:top-6 lg:self-start">
           <section className="panel space-y-3 p-6">
             <h2 className="text-2xl">Visibility</h2>
-            {initial.isDemo && <p className="rounded bg-ivory p-2 text-xs">This is a demo listing. Customers see a “Demo listing” label.</p>}
+            {initial.isDemo && <p className="rounded bg-ivory p-2 text-xs">This is a made-up demo product. Customers can’t see or buy it. Add your real products with “Add product”.</p>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isPublished" defaultChecked={initial.isPublished} /> Show in the shop</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isFeatured" defaultChecked={initial.isFeatured} /> Feature on the homepage</label>
             <div>

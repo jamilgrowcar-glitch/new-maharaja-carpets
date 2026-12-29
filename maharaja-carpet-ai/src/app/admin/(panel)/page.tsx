@@ -131,8 +131,8 @@ export default async function AdminDashboard({ searchParams }: Props) {
 
       {showProducts && demo > 0 && (
         <p className="mt-6 rounded-md border border-gold/60 bg-white p-4 text-sm">
-          <strong>{demo} demo listings</strong> are live on the shop for testing. Remove them from{" "}
-          <Link href="/admin/products?status=demo" className="font-semibold text-forest underline underline-offset-4">Products</Link> once your real catalogue is added.
+          <strong>{demo} made-up demo products</strong> are in your records. Customers can’t see or buy them. Remove them for good in{" "}
+          <Link href="/admin/products?status=demo" className="font-semibold text-forest underline underline-offset-4">Products</Link>, and add your real products there.
         </p>
       )}
 

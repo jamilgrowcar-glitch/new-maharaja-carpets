@@ -163,7 +163,7 @@ export default async function AdminProducts({ searchParams }: Props) {
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <Link href={`/admin/products/${p.id}`} className="font-semibold text-forest hover:underline">{can(staff, "products.edit") ? "Edit" : "View"}</Link>
-                    {p.isPublished && <Link href={`/product/${p.slug}`} target="_blank" className="ml-3 text-stone hover:underline">View in shop</Link>}
+                    {p.isPublished && !p.isDemo && <Link href={`/product/${p.slug}`} target="_blank" className="ml-3 text-stone hover:underline">View in shop</Link>}
                   </td>
                 </tr>
               );

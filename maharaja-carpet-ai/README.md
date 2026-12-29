@@ -82,7 +82,7 @@ Quiet gallery and Colour tiles. One click changes the whole public website, and 
 words, web addresses, orders and the admin dashboard stay the same.
 
 - Super Admin, Administrator and Content Manager can change it. Every change is in the *Activity log*.
-- The large room photos in the four new designs are fixed stock photos from `public/demo-photos`. Product photos are your own.
+- The rooms and materials in the designs are drawings from `public/drawings` (`node scripts/make-drawings.mjs` makes them). Product photos are your own.
 - For a developer: the names are in `src/lib/designs.ts`, the colours in `src/app/designs.css`, the home pages in
   `src/components/home/designs`, and the pictures shown in admin in `public/design-previews`.
 
@@ -318,13 +318,10 @@ master; *Sales Staff* create and manage quotations and customers; *Accounts Mana
 
 ## Demo products
 
-The 35 products in the shop are **demo listings** for testing. Customers see a "Demo listing" label,
-and search engines are told not to index them. When your real products are ready, open
-Admin > Products and click **Remove all demo products**.
-
-Their pictures are representative stock photos from Unsplash, which may be used commercially for free
-([Unsplash License](https://unsplash.com/license)). They do not show your actual stock. The files are in
-`public/demo-photos`, and `public/demo-photos/CREDITS.md` lists each photographer and source page.
+The 35 demo products are **made up**: names, prices and stock photos. They exist for testing only. Customers never see
+them: they are left out of the shop, filters, search, homepage, offers, cart, checkout and the assistant
+(`src/lib/for-sale.ts`). A new online website does not get them at all. Staff can still see them in Admin > Products;
+**Remove all demo products** there deletes them for good. A product you add yourself is never a demo product.
 
 ### Changing product photos
 

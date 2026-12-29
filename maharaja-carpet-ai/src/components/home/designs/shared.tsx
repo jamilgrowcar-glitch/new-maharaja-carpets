@@ -2,33 +2,36 @@ import Link from "next/link";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import type { HomeData } from "@/components/home/home-data";
 
-/** Room and material photos used by the designs. Licence and photographers: public/demo-photos/CREDITS.md */
-const photo = (file: string, alt: string) => ({ src: `/demo-photos/${file}.jpg`, alt });
+/**
+ * Drawings of rooms and materials used by the designs (made by scripts/make-drawings.mjs). They are drawings on purpose:
+ * stock photos here would look like the shop's own goods and work.
+ */
+const drawing = (file: string, alt: string) => ({ src: `/drawings/${file}.svg`, alt });
 export const PHOTOS = {
-  pattern: photo("hand-tufted-wool-area-rug-2", "Close view of a carpet with flowers in red, blue and gold"),
-  carpetRoom: photo("hand-tufted-wool-area-rug-3", "Patterned red carpet in a living room"),
-  rug: photo("hand-tufted-wool-area-rug-1", "Rolled carpet with a fringe"),
-  bedroom: photo("wall-to-wall-residential-carpet-3", "Bedroom with fitted carpet and dark walls"),
-  office: photo("commercial-carpet-tiles-loop-pile-1", "Carpet tiles in a meeting room"),
-  wall: photo("custom-printed-wall-mural-2", "Living room with wall panels and a large picture"),
-  orangeRoom: photo("custom-printed-wall-mural-3", "Living room with an orange sofa, pictures on a green wall and plants"),
-  sofa: photo("kaveri-three-seater-sofa-2", "Blue sofa in front of a window"),
-  leather: photo("two-seater-leather-recliner-1", "Brown leather sofa in the sun"),
-  clean: photo("laminate-flooring-walnut-3", "Bright, clean living room with a wooden floor"),
-  wood: photo("laminate-flooring-walnut-1", "Wooden boards"),
-  woodRoom: photo("vinyl-sheet-flooring-3", "Room with a wood-look floor"),
-  samples: photo("vinyl-sheet-flooring-2", "Flooring samples in different wood colours"),
-  blind: photo("zebra-blind-2", "Blind slats"),
-  blindRoom: photo("motorised-roller-blind-1", "Room with blinds at the window"),
-  windowBlind: photo("made-to-measure-roller-blind-1", "Window with a blind in evening light"),
-  curtain: photo("blackout-curtains-pair-1", "Curtain fabric"),
-  curtainRoom: photo("blackout-curtains-pair-2", "Room with curtains"),
-  panel: photo("fluted-wpc-wall-panel-1", "Wooden wall panel"),
-  panelRoom: photo("fluted-wpc-wall-panel-2", "Chair in front of a wooden wall panel"),
-  grass: photo("balcony-artificial-grass-25-mm-1", "Roll of artificial grass"),
-  dining: photo("six-seater-solid-wood-dining-table-3", "Dining table with six chairs"),
-  chair: photo("ergonomic-mesh-office-chair-1", "White office chair"),
-  cushion: photo("queen-bed-with-hydraulic-storage-1", "Bed with cushions"),
+  pattern: drawing("carpet", "Drawing of a red carpet with flowers"),
+  carpetRoom: drawing("carpet-room", "Drawing of a living room with a patterned carpet"),
+  rug: drawing("carpet-roll", "Drawing of a rolled carpet"),
+  bedroom: drawing("bedroom", "Drawing of a bedroom"),
+  office: drawing("office", "Drawing of an office with carpet tiles"),
+  wall: drawing("wall-room", "Drawing of a living room with pictures on the wall"),
+  orangeRoom: drawing("living-room", "Drawing of a living room with an orange sofa, pictures and a plant"),
+  sofa: drawing("sofa", "Drawing of a blue sofa in front of a window"),
+  leather: drawing("leather", "Drawing of a brown leather sofa"),
+  clean: drawing("clean", "Drawing of a clean room with a bucket and a broom"),
+  wood: drawing("wood", "Drawing of wooden boards"),
+  woodRoom: drawing("wood-room", "Drawing of a room with a wooden floor"),
+  samples: drawing("samples", "Drawing of flooring samples in different wood colours"),
+  blind: drawing("blind", "Drawing of blind slats"),
+  blindRoom: drawing("blind-room", "Drawing of a room with a blind at the window"),
+  windowBlind: drawing("blind-room", "Drawing of a window with a blind"),
+  curtain: drawing("curtain", "Drawing of curtain fabric"),
+  curtainRoom: drawing("curtain-room", "Drawing of a room with curtains"),
+  panel: drawing("panel", "Drawing of a wooden wall panel"),
+  panelRoom: drawing("panel-room", "Drawing of a sofa in front of a wooden wall panel"),
+  grass: drawing("grass", "Drawing of artificial grass"),
+  dining: drawing("dining", "Drawing of a dining table with chairs"),
+  chair: drawing("chair", "Drawing of an office chair"),
+  cushion: drawing("bedroom", "Drawing of a bed with pillows"),
 } as const;
 export type PhotoKey = keyof typeof PHOTOS;
 

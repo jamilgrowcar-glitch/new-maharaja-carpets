@@ -69,9 +69,9 @@ export function ProductListing({ basePath, filters, result, showCategoryFilter =
         {products.length === 0 ? (
           <div className="mt-8 rounded-card border border-dashed border-gold/60 bg-white px-6 py-14 text-center">
             <PackageOpen className="mx-auto size-10 text-gold" strokeWidth={1.3} aria-hidden="true" />
-            <h2 className="mt-4 text-3xl">No products match</h2>
+            <h2 className="mt-4 text-3xl">{activeFilterCount(filters) > 0 ? "No products match" : "Products are being added"}</h2>
             <p className="mx-auto mt-2 max-w-md text-stone">
-              {activeFilterCount(filters) > 0 ? "Try removing a filter or widening the price range." : "Products in this range are being added. Ask us about current options."}
+              {activeFilterCount(filters) > 0 ? "Try removing a filter or widening the price range." : "Tell us what you are looking for and we will send you the current options and a quotation."}
             </p>
             {emptyAction && <div className="mt-6 flex justify-center">{emptyAction}</div>}
           </div>

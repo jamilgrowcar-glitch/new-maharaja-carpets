@@ -17,6 +17,7 @@ import { addressFromForm, addressSchema, fieldErrorsOf } from "@/lib/address";
 import { normaliseMobile } from "@/lib/india";
 import { mailConfigured, sendMail, siteUrl } from "@/lib/mail";
 import { getSiteSettings } from "@/lib/settings";
+import { FOR_SALE } from "@/lib/for-sale";
 
 export type FormState = { ok?: boolean; message?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -236,7 +237,7 @@ export async function toggleWishlistAction(fd: FormData) {
   if (!Number.isInteger(productId) || productId <= 0) return;
   const existing = await db.wishlistItem.findUnique({ where: { userId_productId: { userId: me.id, productId } } });
   if (existing) await db.wishlistItem.delete({ where: { id: existing.id } });
-  else if (await db.product.findFirst({ where: { id: productId, isPublished: true }, select: { id: true } })) {
+  else if (await db.product.findFirst({ where: { id: productId, ...FOR_SALE }, select: { id: true } })) {
     await db.wishlistItem.create({ data: { userId: me.id, productId } });
   }
   revalidatePath("/", "layout");
