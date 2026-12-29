@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getPageText, pageMeta } from "@/lib/content";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { getServiceTree } from "@/lib/navigation";
+import { ranges } from "@/lib/ranges";
 import { businessData } from "@/lib/seo";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { FaqSection } from "@/components/ui/FaqSection";
@@ -17,7 +18,7 @@ export default async function ContactPage() {
   const address = businessAddress(s);
   return (
     <>
-      <JsonLd data={businessData(s, await getServiceTree())} />
+      <JsonLd data={businessData(s, await getServiceTree(), ranges(t))} />
       <PageHeader title="Contact us" intro={t("contact.intro")} crumbs={[{ label: "Contact Us" }]} />
       <div className="container-site grid gap-12 py-14 lg:grid-cols-2">
         <section aria-labelledby="reach-title">

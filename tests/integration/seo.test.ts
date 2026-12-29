@@ -6,6 +6,7 @@ import sitemap from "@/app/sitemap";
 import ContactPage from "@/app/(site)/contact/page";
 import * as category from "@/app/(site)/shop/[slug]/page";
 import * as service from "@/app/(site)/services/[slug]/page";
+import ServicesPage from "@/app/(site)/services/page";
 import * as shop from "@/app/(site)/shop/page";
 
 const data = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
@@ -32,6 +33,11 @@ describe("search engines", () => {
     // Nothing the shop has not said itself.
     for (const k of ["aggregateRating", "review", "priceRange", "openingHours", "foundingDate", "logo"]) expect(b).not.toHaveProperty(k);
     expect(data(html).find((x) => x["@type"] === "BreadcrumbList").itemListElement).toHaveLength(2);
+  });
+  it("see everything the shop supplies and fits", async () => {
+    const html = await renderPage(await ServicesPage());
+    for (const w of ["Coir mats and snake mats", "sun control film", "Vertical blinds and roller blinds", "in rolls and in tiles", "Wooden floors and SPC flooring", "wallpaper booklets", "new sofas made", "curtains, blinds and chairs"]) expect(html).toContain(w);
+    expect(data(await renderPage(await ContactPage())).find((x) => x["@type"] === "HomeGoodsStore").knowsAbout).toHaveLength(9);
   });
   it("see the city in titles, once", async () => {
     expect((await category.generateMetadata(at("carpets"))).title).toBe("Carpets in Kolkata");

@@ -8,7 +8,7 @@ export const inCity = (s: Place, text = "") => (s.city && !text.toLowerCase().in
 export const withCity = (text: string, s: Place) => text + inCity(s, text);
 
 /** The business in the form search engines read (schema.org). Only facts from Admin > Settings; empty ones are left out. */
-export function businessData(s: SiteSettings, services: { name: string; slug: string; summary: string | null }[]) {
+export function businessData(s: SiteSettings, services: { name: string; slug: string; summary: string | null }[], ranges: { title: string }[] = []) {
   const site = siteAddress();
   const social = [s.socialFacebook, s.socialInstagram, s.socialYoutube, s.socialLinkedin].filter(Boolean);
   const address = {
@@ -26,6 +26,7 @@ export function businessData(s: SiteSettings, services: { name: string; slug: st
     ...(s.logoUrl ? { logo: new URL(s.logoUrl, site).href, image: new URL(s.logoUrl, site).href } : {}),
     ...(Object.keys(address).length ? { address: { "@type": "PostalAddress", ...address, addressCountry: "IN" } } : {}),
     ...(s.city ? { areaServed: { "@type": "City", name: s.city } } : {}),
+    ...(ranges.length ? { knowsAbout: ranges.map((r) => r.title) } : {}),
     ...(social.length ? { sameAs: social } : {}),
     ...(services.length
       ? {
