@@ -7,6 +7,7 @@ import { istParts } from "@/lib/booking-dates";
 import { requireCustomer } from "@/lib/customer-auth";
 import { formatAddressLines } from "@/lib/address";
 import { db } from "@/lib/db";
+import { FOR_SALE } from "@/lib/for-sale";
 
 export const metadata: Metadata = { title: "My Account", robots: { index: false } };
 
@@ -16,7 +17,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const [orders, address, wishCount, bookings] = await Promise.all([
     db.order.findMany({ where: { userId: me.id }, orderBy: { placedAt: "desc" }, take: 5, include: { _count: { select: { items: true } } } }),
     db.address.findFirst({ where: { userId: me.id, isDefault: true } }),
-    db.wishlistItem.count({ where: { userId: me.id } }),
+    db.wishlistItem.count({ where: { userId: me.id, product: FOR_SALE } }),
     db.booking.findMany({
       where: { userId: me.id, status: { in: ["requested", "confirmed", "in_progress"] }, date: { gte: istParts(new Date()).ymd } },
       orderBy: [{ date: "asc" }, { slotStartMinutes: "asc" }],

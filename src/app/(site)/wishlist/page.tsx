@@ -7,6 +7,7 @@ import { getCurrentCustomer } from "@/lib/customer-auth";
 import { cardSelect } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { toggleWishlistAction } from "@/actions/account";
+import { FOR_SALE } from "@/lib/for-sale";
 
 export const metadata: Metadata = { title: "Wishlist", robots: { index: false } };
 
@@ -30,7 +31,7 @@ export default async function WishlistPage() {
   const me = await getCurrentCustomer();
   const items = me
     ? await db.wishlistItem.findMany({
-        where: { userId: me.id, product: { isPublished: true } },
+        where: { userId: me.id, product: FOR_SALE },
         orderBy: { createdAt: "desc" },
         include: { product: { select: cardSelect } },
       })

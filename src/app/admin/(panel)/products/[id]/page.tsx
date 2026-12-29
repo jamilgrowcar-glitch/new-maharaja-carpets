@@ -79,7 +79,7 @@ export default async function EditProductPage({ params, searchParams }: Props) {
       <Link href="/admin/products" className="text-sm font-semibold text-forest hover:underline">← Products</Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-4xl">{editable ? "Edit product" : "View product"}</h1>
-        {p.isPublished && <Link href={`/product/${p.slug}`} target="_blank" className="btn btn-outline btn-sm">View in shop</Link>}
+        {p.isPublished && !p.isDemo && <Link href={`/product/${p.slug}`} target="_blank" className="btn btn-outline btn-sm">View in shop</Link>}
       </div>
       {saved && <SavedNote stamp={saved}>Saved.</SavedNote>}
 

@@ -318,9 +318,9 @@ master; *Sales Staff* create and manage quotations and customers; *Accounts Mana
 
 ## Demo products
 
-The 35 products in the shop are **demo listings** for testing. Customers see a "Demo listing" label,
-and search engines are told not to index them. When your real products are ready, open
-Admin > Products and click **Remove all demo products**.
+The 35 demo products are made up, for testing only. Customers never see them and can't buy them
+(`src/lib/for-sale.ts`); staff still see them in Admin > Products. **Remove all demo products** there
+deletes them for good. Products you add yourself are never demo products.
 
 Their pictures are representative stock photos from Unsplash, which may be used commercially for free
 ([Unsplash License](https://unsplash.com/license)). They do not show your actual stock. The files are in

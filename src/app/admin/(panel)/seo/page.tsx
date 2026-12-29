@@ -34,7 +34,7 @@ export default async function SeoAdmin() {
     ["Website address", local ? "Set NEXT_PUBLIC_SITE_URL in .env to your real address when you go live" : site, !local],
     ["Listing in search engines", s.allowIndexing ? "Allowed" : "Switched off below", s.allowIndexing],
     ["Products with a description", `${products - productsMissing} of ${products}`, productsMissing === 0],
-    ["Demo products", demo ? `${demo} published, kept out of search engines` : "None", demo === 0],
+    ["Demo products", demo ? `${demo} in admin, hidden from customers` : "None", demo === 0],
     ["Categories with a description", `${categories - categoriesMissing} of ${categories}`, categoriesMissing === 0],
     ["Service pages with a summary", `${services - servicesMissing} of ${services}`, servicesMissing === 0],
     ["Product photos without a description", String(imagesMissing), imagesMissing === 0],

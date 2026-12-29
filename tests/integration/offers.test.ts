@@ -12,6 +12,10 @@ import OffersPage from "@/app/(site)/offers/page";
 import { createSession, hashPassword } from "@/lib/auth";
 import { addDays, istParts } from "@/lib/booking-dates";
 import { getLiveCampaigns } from "@/lib/campaigns";
+import { getProductBySlug, listProducts, productsForCategories, relatedProducts } from "@/lib/catalog";
+import { parseFilters } from "@/lib/catalog-filters";
+import ShopPage from "@/app/(site)/shop/page";
+import sitemap from "@/app/sitemap";
 import { addItem, getCart, mergeGuestCart } from "@/lib/cart";
 import { db } from "@/lib/db";
 import { buildInvoicePdf } from "@/lib/invoice-pdf";
@@ -355,5 +359,42 @@ describe("campaigns", () => {
     const third = await url();
     expect((await outcome(() => deleteCampaignAction(null, form({ id: cid })))).to).toBe("/admin/campaigns?deleted=1");
     expect(onDisk(third)).toBe(false);
+  });
+});
+
+describe("demo products (made-up names, prices and stock photos)", () => {
+  const NAME = "Imaginary Demo Rug";
+  let demo: number;
+  let brand: number;
+  beforeAll(async () => {
+    newVisitor();
+    brand = (await db.brand.create({ data: { name: "Demo Brand A", slug: "demo-brand-a" } })).id;
+    demo = (await db.product.create({ data: { name: NAME, slug: "imaginary-demo-rug", sku: "DEMO-1", categoryId: id.carpets, brandId: brand, pricePaise: 99_900, salePricePaise: 77_700, displayPricePaise: 77_700, stock: 50, isFeatured: true, isDemo: true, isPublished: true } })).id;
+  });
+
+  it("are in no list, filter, search, product page or sitemap", async () => {
+    const all = await listProducts({}, parseFilters({}));
+    expect(all.total).toBeGreaterThan(0);
+    expect(all.products.map((p) => p.name)).not.toContain(NAME);
+    expect(all.facets.brands).toEqual([]);
+    expect((await listProducts({ q: "imaginary" }, parseFilters({}))).total).toBe(0);
+    expect(await getProductBySlug("imaginary-demo-rug")).toBeNull();
+    expect((await productsForCategories(["carpets"], 50)).map((p) => p.id)).not.toContain(demo);
+    expect((await relatedProducts(id.rug, id.carpets, 50)).map((p) => p.id)).not.toContain(demo);
+    expect(JSON.stringify(await sitemap())).not.toContain("imaginary-demo-rug");
+    const html = await renderPage(await ShopPage({ searchParams: Promise.resolve({}) }));
+    expect(html).not.toMatch(/Imaginary|Demo Brand|Demo listing/);
+  });
+  it("can't be added to a cart, and one already in a cart can't be ordered", async () => {
+    await expect(addItem(demo, null, 1)).rejects.toThrow(/no longer available/);
+    await addItem(id.rug, null, 1);
+    const cart = await db.cartItem.findFirstOrThrow({ where: { productId: id.rug }, orderBy: { createdAt: "desc" } });
+    await db.cartItem.create({ data: { cartId: cart.cartId, productId: demo, quantity: 1 } });
+    const before = await db.order.count();
+    expect((await outcome(() => order())).value?.message).toMatch(/Imaginary Demo Rug.*can no longer be bought/);
+    expect(await db.order.count()).toBe(before);
+  });
+  it("stay in admin, unchanged", async () => {
+    expect(await db.product.findUniqueOrThrow({ where: { id: demo } })).toMatchObject({ name: NAME, isDemo: true, isPublished: true, pricePaise: 99_900 });
   });
 });
