@@ -7,6 +7,7 @@ import { BuyBox } from "@/components/product/BuyBox";
 import { WhatsAppFloat } from "@/components/layout/WhatsAppFloat";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { getProductBySlug, relatedProducts } from "@/lib/catalog";
+import { siteAddress } from "@/lib/site-address";
 import { getSiteSettings } from "@/lib/settings";
 import { whatsappLink } from "@/lib/whatsapp";
 import { effectivePrice } from "@/lib/money";
@@ -24,8 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: p.seoDescription ?? (p.shortDescription || p.description.slice(0, 155)),
     alternates: { canonical: `/product/${p.slug}` },
     openGraph: { title: p.name, description: p.shortDescription, images: p.images[0] && !p.images[0].url.endsWith(".svg") ? [p.images[0].url] : [] },
-    // Demo listings must not appear in search engines
-    ...(p.isDemo ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -62,7 +61,7 @@ export default async function ProductPage({ params }: Props) {
           name: product.name,
           sku: product.sku,
           description: product.shortDescription || product.description,
-          image: product.images.map((i) => i.url),
+          image: product.images.map((i) => new URL(i.url, siteAddress()).href),
           brand: product.brand ? { "@type": "Brand", name: product.brand.name } : undefined,
           offers: {
             "@type": "Offer",

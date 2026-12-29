@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { pageMeta } from "@/lib/content";
+import { getPageText, pageMeta } from "@/lib/content";
+import { ranges } from "@/lib/ranges";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { FaqSection } from "@/components/ui/FaqSection";
@@ -16,7 +17,7 @@ const divisions = [
 ];
 
 export default async function ServicesPage() {
-  const tree = await getServiceTree();
+  const [tree, t] = await Promise.all([getServiceTree(), getPageText()]);
   return (
     <>
       <PageHeader
@@ -25,6 +26,18 @@ export default async function ServicesPage() {
         crumbs={[{ label: "Our Services" }]}
       />
       <div className="container-site space-y-16 py-14">
+        <section aria-labelledby="range-title">
+          <h2 id="range-title" className="text-3xl md:text-4xl">{t("services.rangeTitle")}</h2>
+          <ul className="mt-6 grid gap-x-10 border-t border-ivory-deep sm:grid-cols-2 lg:grid-cols-3">
+            {ranges(t).map((r) => (
+              <li key={r.href} className="border-b border-ivory-deep py-5">
+                <h3 className="text-xl"><Link href={r.href} className="hover:text-forest hover:underline underline-offset-4">{r.title}</Link></h3>
+                <p className="mt-1 text-[0.95rem] text-stone">{r.text}</p>
+              </li>
+            ))}
+          </ul>
+          <Link href="/request-a-quote" className="btn btn-primary mt-8">Request a quote</Link>
+        </section>
         {divisions.map((d) => {
           const groups = tree.filter((sc) => sc.division === d.key);
           if (groups.length === 0) return null;

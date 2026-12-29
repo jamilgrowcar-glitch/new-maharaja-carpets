@@ -126,6 +126,31 @@ export const CONTENT_GROUPS: ContentGroup[] = [
     ],
   },
   {
+    id: "services",
+    label: "Services page",
+    path: "/services",
+    intro: "Services you can book come from their own screen. This is the short list of everything you do.",
+    sections: [
+      {
+        title: "What we do",
+        fields: [
+          line("services.rangeTitle", "Section title", "What we do"),
+          ...pairs("services.range", "Range", [
+            ["Carpets", "Wall-to-wall carpets, plain and with designs."],
+            ["PVC vinyl flooring", "Vinyl flooring in rolls and in tiles."],
+            ["Wooden and SPC flooring", "Wooden floors and SPC flooring."],
+            ["Glass and sun control film", "Film for windows and glass partitions, including sun control film."],
+            ["Blinds", "Vertical blinds and roller blinds."],
+            ["Wallpaper", "Choose from our wallpaper booklets, or have it customised."],
+            ["Doormats", "Coir mats and snake mats."],
+            ["Curtains and sofa making", "Curtains, new sofas made, and old sofas redone."],
+            ["Cleaning", "Carpets, sofas, curtains, blinds and chairs, at home and in the office."],
+          ]),
+        ],
+      },
+    ],
+  },
+  {
     id: "contact",
     label: "Contact page",
     path: "/contact",
@@ -150,14 +175,14 @@ export const CONTENT_FIELDS: Record<string, ContentField> = Object.fromEntries(C
 
 /** Fixed pages whose search title and description can be changed in Admin > SEO. */
 export const SEO_PAGES = {
-  home: { label: "Home page", path: "/", title: "", description: "{brand}: premium flooring, blinds, carpets, interiors, furniture and cleaning for homes and businesses across India." },
-  shop: { label: "Shop", path: "/shop", title: "Shop Products", description: "Shop flooring, blinds, curtains, carpets, artificial grass, wallpaper, and office and home furniture at {brand}." },
-  services: { label: "Services", path: "/services", title: "Our Services", description: "Flooring, blind and carpet installation, interior work, furniture repair, and home and office deep cleaning by {brand}." },
+  home: { label: "Home page", path: "/", title: "", description: "{brand}{inCity}: premium flooring, blinds, carpets, interiors, furniture and cleaning for homes and businesses across India." },
+  shop: { label: "Shop", path: "/shop", title: "Carpet, Blind and Flooring Shop{inCity}", description: "Shop flooring, blinds, curtains, carpets, artificial grass, wallpaper, and office and home furniture at {brand}{inCity}." },
+  services: { label: "Services", path: "/services", title: "Flooring, Blind and Carpet Services{inCity}", description: "Carpets, vinyl, wooden and SPC flooring, blinds, wallpaper, glass film, doormats, curtains, sofas and cleaning by {brand}{inCity}." },
   book: { label: "Book a service", path: "/book-a-service", title: "Book a Service", description: "Book flooring, blind, curtain, carpet and wallpaper installation visits, furniture repair and cleaning online with {brand}." },
   quote: { label: "Request a quote", path: "/request-a-quote", title: "Request a Quote", description: "Request a quotation from {brand} for flooring, blinds, carpets, curtains, wallpaper, installation, custom furniture and bulk orders." },
   projects: { label: "Projects", path: "/projects", title: "Projects", description: "Residential and commercial flooring, interior, furniture and cleaning projects by {brand}." },
-  about: { label: "About", path: "/about", title: "About Us", description: "About {brand}: flooring, blinds and carpets supplied and fitted, with interior work, furniture and cleaning." },
-  contact: { label: "Contact", path: "/contact", title: "Contact Us", description: "Contact {brand}: phone, email, WhatsApp and address for products, services and quotations." },
+  about: { label: "About", path: "/about", title: "About Us", description: "About {brand}{inCity}: flooring, blinds and carpets supplied and fitted, with interior work, furniture and cleaning." },
+  contact: { label: "Contact", path: "/contact", title: "Contact Us", description: "Contact {brand}{inCity}: phone, email, WhatsApp and address for products, services and quotations." },
 } as const;
 export type SeoPage = keyof typeof SEO_PAGES;
 

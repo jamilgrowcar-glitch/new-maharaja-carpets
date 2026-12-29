@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { JsonLd } from "@/components/ui/JsonLd";
+import { breadcrumbData } from "@/lib/seo";
 
 type Crumb = { label: string; href?: string };
 
@@ -8,6 +10,7 @@ export function PageHeader({ title, intro, crumbs = [] }: { title: string; intro
   const trail: Crumb[] = [{ label: "Home", href: "/" }, ...crumbs];
   return (
     <div className="page-header border-b border-ivory-deep bg-white">
+      {trail.length > 1 && <JsonLd data={breadcrumbData(trail)} />}
       <div className="container-site py-10 md:py-14">
         <nav aria-label="Breadcrumb">
           <ol className="flex flex-wrap items-center gap-1 text-sm text-stone">

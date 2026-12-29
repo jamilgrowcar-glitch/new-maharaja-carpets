@@ -1,4 +1,5 @@
 import "server-only";
+import { inCity } from "@/lib/seo";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
@@ -29,9 +30,10 @@ export async function getSeoOverrides() {
 export async function pageMeta(page: SeoPage): Promise<Metadata> {
   const def = SEO_PAGES[page];
   const o = (await getSeoOverrides())(page);
-  const title = o.title || def.title;
-  const { brandName } = await getSiteSettings();
-  const description = (o.description || def.description).replaceAll("{brand}", () => brandName);
+  const settings = await getSiteSettings();
+  const { brandName } = settings;
+  const title = o.title || def.title.replaceAll("{inCity}", () => inCity(settings));
+  const description = (o.description || def.description).replaceAll("{brand}", () => brandName).replaceAll("{inCity}", () => inCity(settings));
   return {
     // An edited title is used exactly as written; the standard one gets "| business name" added by the layout.
     ...(title ? { title: o.title ? { absolute: o.title } : title } : {}),

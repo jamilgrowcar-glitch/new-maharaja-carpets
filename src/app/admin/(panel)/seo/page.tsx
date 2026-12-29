@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { inCity } from "@/lib/seo";
 import Link from "next/link";
 import { siteAddress } from "@/lib/site-address";
 import { requireStaff } from "@/lib/auth";
@@ -26,9 +27,10 @@ export default async function SeoAdmin() {
   ]);
   const site = siteAddress();
   const local = !site || /localhost|127\.0\.0\.1/.test(site);
+  const fill = (x: string) => x.replaceAll("{brand}", () => s.brandName).replaceAll("{inCity}", () => inCity(s));
   const pages = (Object.keys(SEO_PAGES) as SeoPage[]).map((id) => {
     const d = SEO_PAGES[id];
-    return { id, label: d.label, path: d.path, ...get(id), standardTitle: d.title || homeTitle(s), standardDescription: d.description.replaceAll("{brand}", () => s.brandName) };
+    return { id, label: d.label, path: d.path, ...get(id), standardTitle: fill(d.title) || homeTitle(s), standardDescription: fill(d.description) };
   });
   const checks: [string, string, boolean][] = [
     ["Website address", local ? "Set NEXT_PUBLIC_SITE_URL in .env to your real address when you go live" : site, !local],

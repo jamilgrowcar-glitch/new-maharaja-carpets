@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { cleanUp, form, jar, NotFound, outcome, Redirect, tmp } from "./harness";
 import { db } from "@/lib/db";
+import { FOR_SALE } from "@/lib/for-sale";
 import { hashPassword } from "@/lib/auth";
 import { DEFAULT_ROLES, hasPermission, type Permission } from "@/lib/permissions";
 import { loginAction, logoutAction } from "@/actions/admin-auth";
@@ -189,6 +190,8 @@ describe("catalogue", () => {
     ids.product = p.id;
     expect(p).toMatchObject({ pricePaise: 118000, stock: 10, isPublished: true });
     expect(existsSync(path.join(tmp, "public", p.images[0].url))).toBe(true);
+    // A product added by hand is a real one: customers can open it at once.
+    expect(await db.product.findFirst({ where: { id: p.id, ...FOR_SALE } })).not.toBeNull();
     await outcome(() => products.saveProductAction(null, product({ id: p.id, name: "Test chair 2", stock: 12, stockLoaded: 10 })));
     expect(await db.product.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ name: "Test chair 2", stock: 12 });
     await outcome(() => products.togglePublishAction(form({ id: p.id })));
