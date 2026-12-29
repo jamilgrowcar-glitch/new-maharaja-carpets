@@ -8,6 +8,7 @@ import { orderTotals } from "@/lib/order-math";
 import { getCurrentCustomer } from "@/lib/customer-auth";
 import { checkCoupon, couponInclude } from "@/lib/coupons";
 import { couponWorth, normaliseCode } from "@/lib/coupon-rules";
+import { FOR_SALE } from "@/lib/for-sale";
 
 /**
  * Shopping cart stored in the database.
@@ -62,7 +63,7 @@ export class CartError extends Error {}
 /** How many units can still be sold for this product/variant. Quote-only items cannot be bought. */
 async function availableStock(productId: number, variantId: number | null) {
   const product = await db.product.findFirst({
-    where: { id: productId, isPublished: true },
+    where: { id: productId, ...FOR_SALE },
     include: { variants: { where: { isActive: true }, select: { id: true, stock: true } } },
   });
   if (!product) throw new CartError("This product is no longer available.");
@@ -145,7 +146,7 @@ async function loadLines(cartId: string) {
       priceIncludesTax: p.priceIncludesTax,
       stock,
       problem:
-        !p.isPublished || p.priceType !== "fixed" || price.current == null
+        !p.isPublished || p.isDemo || p.priceType !== "fixed" || price.current == null
           ? "No longer available online"
           : it.variant && !it.variant.isActive
             ? "This option is no longer available"

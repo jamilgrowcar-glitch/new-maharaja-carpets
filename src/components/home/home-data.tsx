@@ -7,6 +7,7 @@ import { productsForCategories, cardSelect } from "@/lib/catalog";
 import { getLiveCampaigns } from "@/lib/campaigns";
 import { db } from "@/lib/db";
 import { whatsappLink } from "@/lib/whatsapp";
+import { FOR_SALE } from "@/lib/for-sale";
 
 /** Collections shown as tabs on the homepage, in the order of the business: flooring, blinds and carpets first, furniture last. */
 const collectionTabs = [
@@ -29,7 +30,7 @@ export async function getHomeData() {
     getServiceTree(),
     getSiteSettings(),
     db.product.findMany({
-      where: { isPublished: true, isFeatured: true },
+      where: { ...FOR_SALE, isFeatured: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       take: 8,
       select: { ...cardSelect, category: { select: { name: true, sortOrder: true, parent: { select: { sortOrder: true } } } } },

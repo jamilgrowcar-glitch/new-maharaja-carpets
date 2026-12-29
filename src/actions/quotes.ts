@@ -14,6 +14,7 @@ import { readMeasurements } from "@/lib/quote-math";
 import { BUDGETS, PROJECT_TYPES, TIMELINES } from "@/lib/quote-labels";
 import { FileError, formFiles, MAX_QUOTE_FILES, prepareQuoteFiles } from "@/lib/quote-files";
 import { addFiles, canViewQuote, createQuoteRequest, customerRespond, QuoteError, quoteLink, today, withdrawRequest } from "@/lib/quotes";
+import { FOR_SALE } from "@/lib/for-sale";
 
 export type QuoteFormState = { ok?: boolean; message?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -33,7 +34,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 async function sourceOf(fd: FormData) {
   const product = str(fd, "product");
   if (product) {
-    const p = await db.product.findUnique({ where: { slug: product }, select: { name: true, sku: true, slug: true } });
+    const p = await db.product.findFirst({ where: { slug: product, ...FOR_SALE }, select: { name: true, sku: true, slug: true } });
     if (p) return { label: `Product: ${p.name} (SKU ${p.sku})`, url: `/product/${p.slug}` };
   }
   const service = str(fd, "service");

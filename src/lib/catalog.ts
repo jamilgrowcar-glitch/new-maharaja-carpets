@@ -3,6 +3,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { PAGE_SIZE, type CatalogFilters } from "@/lib/catalog-filters";
+import { FOR_SALE } from "@/lib/for-sale";
 
 /** Fields every product card needs. */
 export const cardSelect = {
@@ -44,7 +45,7 @@ export const categoryWithDescendants = cache(async (categoryId: number) => {
 
 /** Base condition for products in a listing (before user filters). */
 export async function scopeWhere(scope: { categoryIds?: number[]; q?: string }): Promise<Prisma.ProductWhereInput> {
-  const and: Prisma.ProductWhereInput[] = [{ isPublished: true }];
+  const and: Prisma.ProductWhereInput[] = [{ ...FOR_SALE }];
   if (scope.categoryIds) and.push({ categoryId: { in: scope.categoryIds } });
   if (scope.q) {
     const words = scope.q.split(/\s+/).filter((w) => w.length > 1).slice(0, 6);
@@ -155,7 +156,7 @@ export type ListingResult = Awaited<ReturnType<typeof listProducts>>;
 
 export const getProductBySlug = cache(async (slug: string) =>
   db.product.findFirst({
-    where: { slug, isPublished: true },
+    where: { slug, ...FOR_SALE },
     include: {
       brand: true,
       category: { include: { parent: { select: { name: true, slug: true } } } },
@@ -168,7 +169,7 @@ export const getProductBySlug = cache(async (slug: string) =>
 
 export async function relatedProducts(productId: number, categoryId: number, take = 4) {
   const sameCategory = await db.product.findMany({
-    where: { isPublished: true, categoryId, id: { not: productId } },
+    where: { ...FOR_SALE, categoryId, id: { not: productId } },
     orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
     take,
     select: cardSelect,
@@ -179,7 +180,7 @@ export async function relatedProducts(productId: number, categoryId: number, tak
   if (!cat?.parentId) return sameCategory;
   const siblings = await categoryWithDescendants(cat.parentId);
   const more = await db.product.findMany({
-    where: { isPublished: true, categoryId: { in: siblings }, id: { notIn: [productId, ...sameCategory.map((p) => p.id)] } },
+    where: { ...FOR_SALE, categoryId: { in: siblings }, id: { notIn: [productId, ...sameCategory.map((p) => p.id)] } },
     orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
     take: take - sameCategory.length,
     select: cardSelect,
@@ -192,7 +193,7 @@ export async function productsForCategories(slugs: string[], take = 4) {
   const tops = await db.category.findMany({ where: { slug: { in: slugs } }, select: { id: true } });
   const ids = (await Promise.all(tops.map((t) => categoryWithDescendants(t.id)))).flat();
   return db.product.findMany({
-    where: { isPublished: true, categoryId: { in: ids } },
+    where: { ...FOR_SALE, categoryId: { in: ids } },
     orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }],
     take,
     select: cardSelect,
