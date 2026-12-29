@@ -6,6 +6,9 @@ import { WhatsAppFloat } from "@/components/layout/WhatsAppFloat";
 import { ContactOptions } from "@/components/ui/ContactOptions";
 import { ProductListing } from "@/components/shop/ProductListing";
 import { db } from "@/lib/db";
+import { FOR_SALE } from "@/lib/for-sale";
+import { inCity, withCity } from "@/lib/seo";
+import { getSiteSettings } from "@/lib/settings";
 import { categoryWithDescendants, listProducts } from "@/lib/catalog";
 import { parseFilters } from "@/lib/catalog-filters";
 
@@ -28,9 +31,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const c = await getCategory(slug);
   if (!c) return {};
+  const s = await getSiteSettings();
+  // A range without products says nothing yet: search engines skip it until its first real product is published.
+  const empty = c.parent && !(await db.product.findFirst({ where: { ...FOR_SALE, categoryId: { in: await categoryWithDescendants(c.id) } }, select: { id: true } }));
   return {
-    title: c.seoTitle ?? c.name,
-    description: c.seoDescription ?? (c.description || `Shop ${c.name} online.`),
+    title: c.seoTitle ?? withCity(c.name, s),
+    description: c.seoDescription ?? `${c.description || `${c.name}.`} ${s.brandName}${inCity(s)}. Ask for a quotation.`,
+    ...(empty ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical: `/shop/${c.slug}` },
   };
 }

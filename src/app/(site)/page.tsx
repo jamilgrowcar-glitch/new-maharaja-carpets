@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/content";
+import { JsonLd } from "@/components/ui/JsonLd";
+import { businessData } from "@/lib/seo";
 import { getDesign } from "@/lib/design";
 import type { DesignId } from "@/lib/designs";
 import { getHomeData, type HomeData } from "@/components/home/home-data";
@@ -41,6 +43,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd data={businessData(data.settings, data.services)} />
       {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c") }} />}
       <Home {...data} />
     </>

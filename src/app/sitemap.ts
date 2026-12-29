@@ -1,6 +1,7 @@
 import { siteAddress } from "@/lib/site-address";
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import { FOR_SALE } from "@/lib/for-sale";
 import { getContent } from "@/lib/content";
 import { POLICIES, SEO_PAGES } from "@/lib/content-defs";
 import { collections } from "@/lib/navigation";
@@ -10,14 +11,14 @@ import { getLiveCampaigns } from "@/lib/campaigns";
 // Built fresh from the database so new products appear without rebuilding the site.
 export const dynamic = "force-dynamic";
 
-/** /sitemap.xml: every public page that search engines may list. Demo products and unwritten policies are left out. */
+/** /sitemap.xml: every public page that search engines may list. Demo products, ranges without products and unwritten policies are left out. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!(await getSiteSettings()).allowIndexing) return [];
   const base = siteAddress();
   const [t, products, categories, services, projects, campaigns] = await Promise.all([
     getContent(),
-    db.product.findMany({ where: { isPublished: true, isDemo: false }, select: { slug: true, updatedAt: true } }),
-    db.category.findMany({ where: { isActive: true, OR: [{ parentId: null }, { parent: { isActive: true } }] }, select: { slug: true, updatedAt: true } }),
+    db.product.findMany({ where: FOR_SALE, select: { slug: true, updatedAt: true } }),
+    db.category.findMany({ where: { isActive: true, OR: [{ parentId: null }, { parent: { isActive: true }, products: { some: FOR_SALE } }] }, select: { slug: true, updatedAt: true } }),
     db.serviceCategory.findMany({ where: { isActive: true }, select: { slug: true, updatedAt: true } }),
     db.project.findMany({ where: { isPublished: true }, select: { slug: true, updatedAt: true } }),
     getLiveCampaigns(),

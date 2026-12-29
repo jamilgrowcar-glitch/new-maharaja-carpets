@@ -150,14 +150,14 @@ export const CONTENT_FIELDS: Record<string, ContentField> = Object.fromEntries(C
 
 /** Fixed pages whose search title and description can be changed in Admin > SEO. */
 export const SEO_PAGES = {
-  home: { label: "Home page", path: "/", title: "", description: "{brand}: premium flooring, blinds, carpets, interiors, furniture and cleaning for homes and businesses across India." },
-  shop: { label: "Shop", path: "/shop", title: "Shop Products", description: "Shop flooring, blinds, curtains, carpets, artificial grass, wallpaper, and office and home furniture at {brand}." },
-  services: { label: "Services", path: "/services", title: "Our Services", description: "Flooring, blind and carpet installation, interior work, furniture repair, and home and office deep cleaning by {brand}." },
+  home: { label: "Home page", path: "/", title: "", description: "{brand}{inCity}: premium flooring, blinds, carpets, interiors, furniture and cleaning for homes and businesses across India." },
+  shop: { label: "Shop", path: "/shop", title: "Carpet, Blind and Flooring Shop{inCity}", description: "Shop flooring, blinds, curtains, carpets, artificial grass, wallpaper, and office and home furniture at {brand}{inCity}." },
+  services: { label: "Services", path: "/services", title: "Flooring, Blind and Carpet Services{inCity}", description: "Flooring, blind and carpet installation, interior work, furniture repair, and home and office deep cleaning by {brand}{inCity}." },
   book: { label: "Book a service", path: "/book-a-service", title: "Book a Service", description: "Book flooring, blind, curtain, carpet and wallpaper installation visits, furniture repair and cleaning online with {brand}." },
   quote: { label: "Request a quote", path: "/request-a-quote", title: "Request a Quote", description: "Request a quotation from {brand} for flooring, blinds, carpets, curtains, wallpaper, installation, custom furniture and bulk orders." },
   projects: { label: "Projects", path: "/projects", title: "Projects", description: "Residential and commercial flooring, interior, furniture and cleaning projects by {brand}." },
-  about: { label: "About", path: "/about", title: "About Us", description: "About {brand}: flooring, blinds and carpets supplied and fitted, with interior work, furniture and cleaning." },
-  contact: { label: "Contact", path: "/contact", title: "Contact Us", description: "Contact {brand}: phone, email, WhatsApp and address for products, services and quotations." },
+  about: { label: "About", path: "/about", title: "About Us", description: "About {brand}{inCity}: flooring, blinds and carpets supplied and fitted, with interior work, furniture and cleaning." },
+  contact: { label: "Contact", path: "/contact", title: "Contact Us", description: "Contact {brand}{inCity}: phone, email, WhatsApp and address for products, services and quotations." },
 } as const;
 export type SeoPage = keyof typeof SEO_PAGES;
 

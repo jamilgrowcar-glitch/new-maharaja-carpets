@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { productCategoryIcon, fallbackIcon } from "@/components/home/categoryIcons";
+import { withCity } from "@/lib/seo";
+import { getSiteSettings } from "@/lib/settings";
 import { collections, getCategoryTree, type CollectionKey } from "@/lib/navigation";
 
 type Props = { params: Promise<{ key: string }> };
@@ -12,7 +14,7 @@ const isKey = (k: string): k is CollectionKey => k in collections;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { key } = await params;
   if (!isKey(key)) return {};
-  return { title: collections[key].title, description: collections[key].intro, alternates: { canonical: `/collections/${key}` } };
+  return { title: withCity(collections[key].title, await getSiteSettings()), description: collections[key].intro, alternates: { canonical: `/collections/${key}` } };
 }
 
 export default async function CollectionPage({ params }: Props) {

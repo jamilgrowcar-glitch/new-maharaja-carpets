@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { WhatsAppFloat } from "@/components/layout/WhatsAppFloat";
 import { ContactOptions } from "@/components/ui/ContactOptions";
+import { JsonLd } from "@/components/ui/JsonLd";
 import { db } from "@/lib/db";
+import { serviceData, withCity } from "@/lib/seo";
+import { getSiteSettings } from "@/lib/settings";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -18,7 +21,7 @@ async function getServiceCategory(slug: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const sc = await getServiceCategory((await params).slug);
   if (!sc) return {};
-  return { title: sc.seoTitle ?? sc.name, description: sc.seoDescription ?? sc.summary, alternates: { canonical: `/services/${sc.slug}` } };
+  return { title: sc.seoTitle ?? withCity(sc.name, await getSiteSettings()), description: sc.seoDescription ?? sc.summary, alternates: { canonical: `/services/${sc.slug}` } };
 }
 
 export default async function ServiceCategoryPage({ params }: Props) {
@@ -27,6 +30,7 @@ export default async function ServiceCategoryPage({ params }: Props) {
 
   return (
     <>
+      <JsonLd data={serviceData(await getSiteSettings(), sc)} />
       <WhatsAppFloat topic="service" about={sc.name} />
       <PageHeader title={sc.name} intro={sc.summary} crumbs={[{ label: "Our Services", href: "/services" }, { label: sc.name }]} />
       <div className="container-site grid gap-12 py-14 lg:grid-cols-[1.4fr_1fr]">
