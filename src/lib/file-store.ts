@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
- * Where uploaded files are kept. Vercel can't keep files, so on the live site they go to a PRIVATE bucket in
+ * Where uploaded files are kept. Vercel and AWS Amplify can't keep files, so on the live site they go to a PRIVATE bucket in
  * Supabase Storage. Only this server has the key; browsers always ask the website, which checks who is asking.
  * Without the two SUPABASE_ settings (on your own computer) files go to public/uploads and storage in this folder.
  *
@@ -22,7 +22,7 @@ function cloud() {
   const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
   const key = process.env.SUPABASE_SECRET_KEY?.trim();
   if (url && key) return { url: `${url}/storage/v1/object`, key };
-  if (process.env.VERCEL) throw new StoreError("SUPABASE_URL and SUPABASE_SECRET_KEY are not set, so files can't be kept.");
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) throw new StoreError("SUPABASE_URL and SUPABASE_SECRET_KEY are not set, so files can't be kept.");
   return null;
 }
 
