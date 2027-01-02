@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "./designs.css";
 @import "./films.css";
+/* Claude Code skills are documentation, so keep their words out of the shop's CSS. */
+@source not "../../.claude";
 
 /* ─────────────────────────────────────────────────────────────
    Design system: brand colours, type and spacing.
